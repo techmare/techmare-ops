@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.Ops" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <color name="paper">#F2F0E9</color>
+    <color name="carbon">#202326</color>
+    <color name="rust">#A84B29</color>
+</resources>

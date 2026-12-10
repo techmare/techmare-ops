@@ -1,0 +1,72 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Unit tests
+        run: gradle testDebugUnitTest --no-daemon
+
+      # The signing key lives only in the repo secrets (KEYSTORE_BASE64 etc.). Same key every build,
+      # so each new APK installs over the previous one.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ops.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/ops.jks" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No KEYSTORE_BASE64 secret: signing with the cached fallback key."
+          fi
+
+      # Without signing secrets, keep one debug key across builds so new APKs still install over old ones.
+      - name: Keep the fallback key between builds
+        if: env.KEYSTORE_FILE == ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ops-fallback-keystore-v1
+
+      - name: Build release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "TECHMARE-Ops-1.0.${GITHUB_RUN_NUMBER}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TECHMARE-Ops-1.0.${{ github.run_number }}
+          path: TECHMARE-Ops-*.apk
+
+      - name: Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: TECHMARE Ops 1.0.${{ github.run_number }}
+          files: TECHMARE-Ops-*.apk
+          body: Install the APK on the phone (allow installs from this source once). Each new version installs over the previous one.
