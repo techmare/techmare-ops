@@ -71,7 +71,7 @@ import org.json.JSONObject
 data class Route(val s: String, val arg: String = "")
 data class Snack(val text: String, val action: Pair<String, () -> Unit>? = null, val id: Long = System.nanoTime())
 data class AskField(val key: String, val label: String, val initial: String = "", val password: Boolean = false, val number: Boolean = false, val placeholder: String = "", val lines: Int = 1)
-data class Ask(val title: String, val text: String = "", val ok: String = "Confirmer", val danger: Boolean = false, val fields: List<AskField> = emptyList(), val onOk: suspend (Map<String, String>) -> String?)
+data class Ask(val title: String, val text: String = "", val ok: String = "Confirm", val danger: Boolean = false, val fields: List<AskField> = emptyList(), val onOk: suspend (Map<String, String>) -> String?)
 data class Action(val label: String, val danger: Boolean = false, val run: () -> Unit)
 data class Sheet(val title: String, val actions: List<Action>)
 
@@ -128,8 +128,8 @@ class AppState(val ctx: Context, val api: Api, val store: Store, val scope: Coro
     fun run(ok: String? = null, refresh: Boolean = true, onError: ((ApiError) -> Unit)? = null, block: suspend () -> Unit) {
         scope.launch {
             try { block(); if (refresh) tick++; if (ok != null) toast(ok) }
-            catch (e: ApiError) { if (onError != null) onError(e) else toast(e.message ?: "Erreur") }
-            catch (e: Exception) { toast(e.message ?: "Erreur") }
+            catch (e: ApiError) { if (onError != null) onError(e) else toast(e.message ?: "Error") }
+            catch (e: Exception) { toast(e.message ?: "Error") }
         }
     }
 
@@ -139,7 +139,7 @@ class AppState(val ctx: Context, val api: Api, val store: Store, val scope: Coro
     }
     fun whatsapp(phone: String, text: String) {
         val uri = Uri.parse("https://wa.me/${Fr.intl(phone)}?text=" + Uri.encode(text))
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { toast("WhatsApp n’est pas installé.") }
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { toast("WhatsApp isn't installed.") }
     }
     fun browse(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
@@ -158,7 +158,7 @@ fun <T> load(vararg keys: Any?, block: suspend () -> T): Load<T> {
     var v by remember(*keys) { mutableIntStateOf(0) }
     LaunchedEffect(*keys, v, app.tick) {
         loading = true
-        try { data = block(); error = null } catch (e: ApiError) { error = e.message } catch (e: Exception) { error = e.message ?: "Erreur" }
+        try { data = block(); error = null } catch (e: ApiError) { error = e.message } catch (e: Exception) { error = e.message ?: "Error" }
         loading = false
     }
     return Load(data, error, loading && data == null) { v++ }
@@ -170,7 +170,7 @@ fun <T> Loaded(l: Load<T>, content: @Composable (T) -> Unit) {
     when {
         l.data != null -> content(l.data)
         l.error != null -> Column(Modifier.padding(16.dp)) {
-            Banner(l.error, Tone.ba) { Spacer(Modifier.height(8.dp)); Btn("Réessayer", l.reload, small = true) }
+            Banner(l.error, Tone.ba) { Spacer(Modifier.height(8.dp)); Btn("Try again", l.reload, small = true) }
         }
         else -> Column(Modifier.padding(horizontal = 16.dp)) { Skeleton() }
     }
@@ -195,17 +195,17 @@ fun Screen(refreshing: Boolean = false, onRefresh: (() -> Unit)? = null, bottom:
 
 // ---------- screens and permissions ----------
 val TITLES = mapOf(
-    "today" to "Aujourd’hui", "menu" to "Menu", "stock" to "Stock", "notifs" to "Notifications", "orders" to "Commandes", "order" to "Commande",
-    "reviews" to "Avis", "products" to "Produits", "product" to "Produit", "archived" to "Produits archivés", "bulk" to "Modification groupée", "import" to "Importer un CSV",
-    "commons" to "Photos libres", "units" to "Occasions", "unit" to "Unité", "intake" to "Réceptionner une unité", "inventory" to "Inventaire", "buyins" to "Rachats",
-    "media" to "Médias", "homepage" to "Page d’accueil", "pages" to "Pages", "notes" to "Notes", "note" to "Note", "preview" to "Aperçu", "reports" to "Rapports",
-    "audit" to "Journal d’activité", "settings" to "Réglages commerce", "team" to "Équipe et rôles", "security" to "Ma sécurité",
+    "today" to "Today", "menu" to "Menu", "stock" to "Stock", "notifs" to "Notifications", "orders" to "Orders", "order" to "Order",
+    "reviews" to "Reviews", "products" to "Products", "product" to "Product", "archived" to "Archived products", "bulk" to "Bulk change", "import" to "Import a CSV",
+    "commons" to "Free photos", "units" to "Used units", "unit" to "Unit", "intake" to "Take in a unit", "inventory" to "Inventory", "buyins" to "Buy-ins",
+    "media" to "Media", "homepage" to "Homepage", "pages" to "Pages", "notes" to "Notes", "note" to "Note", "preview" to "Preview", "reports" to "Reports",
+    "audit" to "Activity log", "settings" to "Commerce settings", "team" to "Team & roles", "security" to "My security",
 )
 val CRUMBS = mapOf(
-    "orders" to "Vendre", "order" to "Vendre / Commandes", "reviews" to "Vendre", "products" to "Stock", "product" to "Stock / Produits", "archived" to "Stock / Produits",
-    "bulk" to "Stock / Produits", "import" to "Stock / Produits", "commons" to "Stock / Produits", "units" to "Stock", "unit" to "Stock / Occasions", "intake" to "Stock / Occasions",
-    "inventory" to "Stock", "buyins" to "Stock", "media" to "Stock", "homepage" to "Vitrine", "pages" to "Vitrine", "notes" to "Vitrine", "note" to "Vitrine / Notes", "preview" to "Vitrine",
-    "reports" to "Analyse", "audit" to "Analyse", "settings" to "Réglages", "team" to "Réglages", "security" to "Réglages", "today" to "Vue d’ensemble", "stock" to "Vue d’ensemble", "notifs" to "Vue d’ensemble", "menu" to "TECHMARE Opérations",
+    "orders" to "Sell", "order" to "Sell / Orders", "reviews" to "Sell", "products" to "Stock", "product" to "Stock / Products", "archived" to "Stock / Products",
+    "bulk" to "Stock / Products", "import" to "Stock / Products", "commons" to "Stock / Products", "units" to "Stock", "unit" to "Stock / Used units", "intake" to "Stock / Used units",
+    "inventory" to "Stock", "buyins" to "Stock", "media" to "Stock", "homepage" to "Storefront", "pages" to "Storefront", "notes" to "Storefront", "note" to "Storefront / Notes", "preview" to "Storefront",
+    "reports" to "Insight", "audit" to "Insight", "settings" to "Settings", "team" to "Settings", "security" to "Settings", "today" to "Overview", "stock" to "Overview", "notifs" to "Overview", "menu" to "TECHMARE Operations",
 )
 val NEED = mapOf(
     "orders" to listOf("orders"), "order" to listOf("orders"), "reviews" to listOf("reviews"), "products" to listOf("products"), "product" to listOf("products"),
@@ -250,7 +250,7 @@ fun Router(r: Route) {
         "settings" -> SettingsScreen()
         "team" -> TeamScreen()
         "security" -> SecurityScreen()
-        else -> Screen { Empty("Écran inconnu : ${r.s}") }
+        else -> Screen { Empty("Unknown screen: ${r.s}") }
     }
 }
 
@@ -260,12 +260,12 @@ fun Denied(s: String) {
     Screen {
         Spacer(Modifier.height(24.dp))
         Icn(Ic.lock, null, C.red, 44.dp)
-        Lead("Accès refusé")
-        Body("${TITLES[s] ?: s} demande l’autorisation « ${NEED[s].orEmpty().joinToString(" ou ") { Fr.PERM[it] ?: it }} ».")
+        Lead("Access denied")
+        Body("${TITLES[s] ?: s} needs the « ${NEED[s].orEmpty().joinToString(" ou ") { Fr.PERM[it] ?: it }} » permission.")
         Spacer(Modifier.height(6.dp))
-        Small("Votre rôle : ${Fr.ROLE[app.role] ?: app.role}. Le serveur refuse aussi ces actions : l’écran ne fait que les cacher. Demandez au propriétaire de changer votre rôle dans Équipe et rôles.")
+        Small("Your role: ${Fr.ROLE[app.role] ?: app.role}. The server refuses these actions too; the screen only hides them. Ask the owner to change your role in Team & roles.")
         Spacer(Modifier.height(16.dp))
-        Btn("Retour à Aujourd’hui", { app.open("today") }, kind = Kind.Primary)
+        Btn("Back to Today", { app.open("today") }, kind = Kind.Primary)
     }
 }
 
@@ -296,19 +296,19 @@ fun TopBar() {
     val canBack = app.stacks.getValue(app.tab).size > 1
     Column {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (canBack) Box(Modifier.size(48.dp).clickable(role = Role.Button) { app.back() }.semantics { contentDescription = "Retour" }, contentAlignment = Alignment.Center) { Icn(Ic.back, null) }
+            if (canBack) Box(Modifier.size(48.dp).clickable(role = Role.Button) { app.back() }.semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) { Icn(Ic.back, null) }
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text((CRUMBS[r.s] ?: "").uppercase(), style = T.mono.copy(fontSize = 11.sp, letterSpacing = 0.5.sp), maxLines = 1)
                 Text(TITLES[r.s] ?: r.s, style = T.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val unread = app.badges["notifs"] ?: 0
-            Box(Modifier.size(48.dp).clickable(role = Role.Button) { app.go("notifs") }.semantics { contentDescription = "Notifications" + if (unread > 0) ", $unread non lues" else "" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clickable(role = Role.Button) { app.go("notifs") }.semantics { contentDescription = "Notifications" + if (unread > 0) ", $unread unread" else "" }, contentAlignment = Alignment.Center) {
                 Icn(Ic.bell, null)
                 if (unread > 0) Badge(unread, Modifier.align(Alignment.TopEnd).offset((-4).dp, 6.dp))
             }
             val name = app.me?.optString("name").orEmpty().ifBlank { app.store.email }
             val init = name.split(" ", ".", "@").filter { it.isNotBlank() }.let { w -> (w.firstOrNull()?.take(1).orEmpty() + (if (w.size > 1) w[1].take(1) else "")).uppercase() }
-            Box(Modifier.size(44.dp).clip(CircleShape).background(C.carbon).clickable(role = Role.Button) { app.open("menu", "security") }.semantics { contentDescription = "Profil : $name, ${Fr.ROLE[app.role]}" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(C.carbon).clickable(role = Role.Button) { app.open("menu", "security") }.semantics { contentDescription = "Profile: $name, ${Fr.ROLE[app.role]}" }, contentAlignment = Alignment.Center) {
                 Text(init, style = T.mono.copy(fontSize = 13.sp), color = C.paper)
             }
         }
@@ -329,13 +329,13 @@ fun BottomBar() {
     Column {
         Box(Modifier.fillMaxWidth().height(2.dp).background(C.carbon))
         Row(Modifier.fillMaxWidth().height(68.dp)) {
-            listOf(Triple("today", "Aujourd’hui", Ic.today), Triple("orders", "Commandes", Ic.orders), Triple("stock", "Stock", Ic.stock), Triple("menu", "Menu", Ic.menu)).forEach { (k, l, ic) ->
+            listOf(Triple("today", "Today", Ic.today), Triple("orders", "Orders", Ic.orders), Triple("stock", "Stock", Ic.stock), Triple("menu", "Menu", Ic.menu)).forEach { (k, l, ic) ->
                 val on = app.tab == k
                 val locked = !app.allowed(k)
                 val n = if (locked) 0 else app.badges[k] ?: 0
                 Box(
                     Modifier.weight(1f).fillMaxSize().clickable(role = Role.Tab) { app.tabTo(k) }
-                        .semantics { selected = on; contentDescription = l + (if (locked) " (non autorisé pour votre rôle)" else "") + (if (n > 0) ", $n à traiter" else "") },
+                        .semantics { selected = on; contentDescription = l + (if (locked) " (not allowed for your role)" else "") + (if (n > 0) ", $n to do" else "") },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (on) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth(0.6f).height(3.dp).background(C.rust))
@@ -388,11 +388,11 @@ fun AskSheet() {
         err?.let { Err(it) }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("Annuler", { app.ask = null }, enabled = !busy)
+            Btn("Cancel", { app.ask = null }, enabled = !busy)
             Btn(a.ok, {
                 busy = true
                 scope.launch {
-                    val e = try { a.onOk(vals.toMap()) } catch (x: ApiError) { x.message } catch (x: Exception) { x.message ?: "Erreur" }
+                    val e = try { a.onOk(vals.toMap()) } catch (x: ApiError) { x.message } catch (x: Exception) { x.message ?: "Error" }
                     busy = false
                     if (e != null) err = e else { if (app.ask == a) app.ask = null; app.refresh() }
                 }
@@ -414,7 +414,7 @@ fun ActionSheet() {
                 Text(a.label, style = T.body, color = if (a.danger) C.red else C.carbon)
             }
         }
-        Spacer(Modifier.height(8.dp)); Btn("Fermer", { app.sheet = null }, full = true)
+        Spacer(Modifier.height(8.dp)); Btn("Close", { app.sheet = null }, full = true)
     }
 }
 

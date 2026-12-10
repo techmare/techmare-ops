@@ -62,21 +62,21 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                 val maxId = fresh.maxOfOrNull { it.i("id") } ?: 0
                 val newIds = Checks.newSince(store.lastOrderId, fresh.map { it.i("id") })
                 fresh.filter { it.i("id") in newIds }.forEach { o ->
-                    notify("order", o.i("id"), "Nouvelle commande ${o.s("ref")}", "${o.s("customer_name")} · ${o.s("city")} · ${Fr.dh(o.l("total"))}", "order:${o.i("id")}")
+                    notify("order", o.i("id"), "New order ${o.s("ref")}", "${o.s("customer_name")} · ${o.s("city")} · ${Fr.dh(o.l("total"))}", "order:${o.i("id")}")
                 }
                 store.lastOrderId = maxOf(store.lastOrderId, maxId)
                 val failed = api.arr("/orders?status=échec").objs().size
-                if (store.lastFailed in 0 until failed) notify("failed", 2, "Livraison échouée", "$failed commande${if (failed > 1) "s" else ""} en échec de livraison", "orders:échec")
+                if (store.lastFailed in 0 until failed) notify("failed", 2, "Delivery failed", "$failed order${if (failed > 1) "s" else ""} with a failed delivery", "orders:échec")
                 store.lastFailed = failed
             }
             if ("buyins" in perms) {
                 val n = api.arr("/sell?status=new").length()
-                if (store.lastBuyins in 0 until n) notify("buyin", 3, "Demande de rachat", "$n demande${if (n > 1) "s" else ""} en attente de réponse", "buyins")
+                if (store.lastBuyins in 0 until n) notify("buyin", 3, "Buy-in request", "$n request${if (n > 1) "s" else ""} waiting for a reply", "buyins")
                 store.lastBuyins = n
             }
             if ("reviews" in perms) {
                 val n = api.arr("/reviews?status=pending").length()
-                if (store.lastReviews in 0 until n) notify("review", 4, "Nouvel avis", "$n avis à modérer", "reviews")
+                if (store.lastReviews in 0 until n) notify("review", 4, "New review", "$n review(s) to moderate", "reviews")
                 store.lastReviews = n
             }
         } catch (e: ApiError) {
@@ -92,8 +92,8 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val channel = if (kind == "order" || kind == "failed") "orders" else "other"
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel("orders", "Commandes", NotificationManager.IMPORTANCE_HIGH))
-            nm.createNotificationChannel(NotificationChannel("other", "Rachats et avis", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel("orders", "Orders", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel("other", "Buy-ins and reviews", NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(ctx, target.hashCode(), Intent(ctx, MainActivity::class.java).putExtra("target", target).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

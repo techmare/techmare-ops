@@ -50,7 +50,7 @@ class ScreensShot {
         }
         fun settle() {
             rule.waitForIdle()
-            rule.waitUntil(20_000) { Thread.sleep(150); rule.onAllNodesWithText("Chargement…").fetchSemanticsNodes().isEmpty() && (signedOut || app.me != null) }
+            rule.waitUntil(20_000) { Thread.sleep(150); rule.onAllNodesWithText("Loading…").fetchSemanticsNodes().isEmpty() && (signedOut || app.me != null) }
             Thread.sleep(400); rule.waitForIdle()
         }
         fun shot(name: String) {

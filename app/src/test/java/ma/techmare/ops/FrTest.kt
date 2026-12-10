@@ -8,7 +8,7 @@ import org.junit.Test
 
 class FrTest {
     @Test fun dirhams() {
-        assertEquals("12 900 DH", Fr.dh(12900).replace(' ', ' ').replace(' ', ' '))
+        assertEquals("12,900 DH", Fr.dh(12900))
         assertEquals("—", Fr.dh(null))
     }
     @Test fun moroccanPhonesForWhatsApp() {
@@ -16,11 +16,10 @@ class FrTest {
         assertEquals("212612345678", Fr.intl("+212 6 12 34 56 78"))
         assertEquals("212612345678", Fr.intl("00212612345678"))
     }
-    @Test fun serverErrorsInFrench() {
-        assertEquals("Une commande ne peut pas passer de « Livrée » à « Nouvelle ».", Fr.error("An order can't go from « livrée » to « nouvelle »."))
-        assertTrue(Fr.error("Not yet: No grade · 1 of 3 photos of the unit itself.").startsWith("Pas encore publiable : pas de grade · 1 photo(s) de l’unité sur 3"))
-        assertEquals("Commande TM-123 introuvable.", Fr.error("Order TM-123 not found"))
-        assertEquals("Something new", Fr.error("Something new"))
+    @Test fun serverErrorsReadWell() {
+        assertEquals("An order can't go from « Delivered » to « New ».", Fr.error("An order can't go from « livrée » to « nouvelle »."))
+        assertEquals("Order TM-123 not found", Fr.error("Order TM-123 not found"))
+        assertEquals("Your role can't do this.", Fr.error("", 403))
     }
     @Test fun everyStatusMoveIsLabelled() {
         Fr.MOVES.forEach { (from, moves) ->
@@ -35,6 +34,6 @@ class FrTest {
     }
     @Test fun serverTimesAreUtc() {
         assertEquals("—", Fr.whenStr("garbage"))
-        assertTrue(Fr.dateLabel("2026-12-10") == "10 déc. 2026")
+        assertEquals("10 Dec 2026", Fr.dateLabel("2026-12-10"))
     }
 }

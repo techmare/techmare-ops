@@ -75,38 +75,39 @@ fun TodayScreen() {
     BadgeLoop()
     Screen(refreshing = l.loading && l.data != null, onRefresh = { l.reload() }) {
         val today = LocalDate.now()
-        val jours = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
-        val mois = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+        val jours = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        val mois = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
         Row(verticalAlignment = Alignment.Bottom) {
-            Lead("${jours[today.dayOfWeek.value - 1].replaceFirstChar { it.uppercase() }} ${today.dayOfMonth} ${mois[today.monthValue - 1]}", Modifier.weight(1f))
-            Box(Modifier.size(48.dp).clickable(role = Role.Button) { l.reload() }.semantics { contentDescription = "Actualiser" }, contentAlignment = Alignment.Center) { Icn(Ic.refresh, null) }
+            Lead("${jours[today.dayOfWeek.value - 1]} ${today.dayOfMonth} ${mois[today.monthValue - 1]}", Modifier.weight(1f))
+            Box(Modifier.size(48.dp).clickable(role = Role.Button) { l.reload() }.semantics { contentDescription = "Refresh" }, contentAlignment = Alignment.Center) { Icn(Ic.refresh, null) }
         }
-        Small("Ce qui vous attend d’abord, puis comment va la boutique. Tirez vers le bas pour actualiser.")
+        Small("What needs you first, then how the store is doing. Pull down to refresh.")
         Loaded(l) { (t, reviews, drafts) ->
             val bs = t.o("byStatus")
             fun n(k: String) = bs.i(k)
             data class Need(val tone: Tone, val chip: String, val title: String, val sub: String, val act: String, val run: () -> Unit)
+            fun pl(n: Int, one: String, many: String) = "$n " + if (n == 1) one else many
             val needs = buildList {
                 if (app.may("orders")) {
                     if (n("nouvelle") > 0) {
                         val w = t.a("waiting").objs()
-                        add(Need(Tone.ac, "Maintenant", "${n("nouvelle")} commande${if (n("nouvelle") > 1) "s" else ""} à confirmer par téléphone",
-                            if (w.isNotEmpty()) "Plus ancienne en attente : ${Fr.ago(w.first().s("created_at"))} · ${w.joinToString(", ") { it.s("ref") }}" else "", "Ouvrir") { app.mem["oFilter"] = "nouvelle"; app.open("orders") })
+                        add(Need(Tone.ac, "Now", pl(n("nouvelle"), "order", "orders") + " to confirm by phone",
+                            if (w.isNotEmpty()) "Oldest waiting: ${Fr.ago(w.first().s("created_at"))} · ${w.joinToString(", ") { it.s("ref") }}" else "", "Open") { app.mem["oFilter"] = "nouvelle"; app.open("orders") })
                     }
-                    if (n("échec") > 0) add(Need(Tone.ba, "Problème", "${n("échec")} livraison${if (n("échec") > 1) "s" else ""} échouée${if (n("échec") > 1) "s" else ""}", "Relancer la livraison ou enregistrer le retour du colis", "Décider") { app.mem["oFilter"] = "échec"; app.open("orders") })
-                    if (n("confirmée") > 0) add(Need(Tone.ac, "Maintenant", "${n("confirmée")} commande${if (n("confirmée") > 1) "s" else ""} à remettre au livreur", "", "Ouvrir") { app.mem["oFilter"] = "confirmée"; app.open("orders") })
+                    if (n("échec") > 0) add(Need(Tone.ba, "Problem", pl(n("échec"), "failed delivery", "failed deliveries"), "Retry the delivery or record the parcel's return", "Decide") { app.mem["oFilter"] = "échec"; app.open("orders") })
+                    if (n("confirmée") > 0) add(Need(Tone.ac, "Now", pl(n("confirmée"), "order", "orders") + " to hand to the courier", "", "Open") { app.mem["oFilter"] = "confirmée"; app.open("orders") })
                 }
                 if (app.may("units")) {
-                    if (t.i("notInspected") > 0) add(Need(Tone.wa, "Bloqué", "${t.i("notInspected")} occasion${if (t.i("notInspected") > 1) "s" else ""} sans inspection", "Invendables tant que l’inspection n’est pas complète", "Inspecter") { app.mem["uFilter"] = "awaiting"; app.open("stock", "units") })
-                    if (t.i("usedNoPhotos") > 0) add(Need(Tone.wa, "Bloqué", "${t.i("usedNoPhotos")} occasion${if (t.i("usedNoPhotos") > 1) "s" else ""} sans ses photos", "Pas de photos de l’unité elle-même : masquée de l’accueil, commande bloquée", "Ouvrir") { app.mem["uFilter"] = "photos"; app.open("stock", "units") })
+                    if (t.i("notInspected") > 0) add(Need(Tone.wa, "Blocked", pl(t.i("notInspected"), "used unit", "used units") + " not inspected", "Can't be sold until the inspection is complete", "Inspect") { app.mem["uFilter"] = "awaiting"; app.open("stock", "units") })
+                    if (t.i("usedNoPhotos") > 0) add(Need(Tone.wa, "Blocked", pl(t.i("usedNoPhotos"), "used unit", "used units") + " without their own photos", "No photos of the unit itself: hidden from the homepage, can't be ordered", "Open") { app.mem["uFilter"] = "photos"; app.open("stock", "units") })
                 }
-                if (app.may("products") && t.i("alerts") > 0) add(Need(Tone.ne, "Plus tard", "${t.i("alerts")} client${if (t.i("alerts") > 1) "s" else ""} attend${if (t.i("alerts") > 1) "ent" else ""} un réassort", "Le produit est de retour : envoyez le message WhatsApp", "Ouvrir") { app.open("stock", "inventory") })
-                if (app.may("buyins") && t.i("buyins") > 0) add(Need(Tone.ne, "Plus tard", "${t.i("buyins")} demande${if (t.i("buyins") > 1) "s" else ""} de rachat", "Répondre avec une offre ou refuser", "Voir") { app.open("menu", "buyins") })
-                if (app.may("reviews") && reviews > 0) add(Need(Tone.ne, "Plus tard", "$reviews avis à modérer", "", "Modérer") { app.open("menu", "reviews") })
-                if (app.may("content") && drafts > 0) add(Need(Tone.ne, "Plus tard", "$drafts note${if (drafts > 1) "s" else ""} avec un brouillon non publié", "", "Ouvrir") { app.open("menu", "notes") })
+                if (app.may("products") && t.i("alerts") > 0) add(Need(Tone.ne, "Later", pl(t.i("alerts"), "customer waits", "customers wait") + " for a restock", "The product is back: send them the WhatsApp message", "Open") { app.open("stock", "inventory") })
+                if (app.may("buyins") && t.i("buyins") > 0) add(Need(Tone.ne, "Later", pl(t.i("buyins"), "buy-in request", "buy-in requests"), "Reply with an offer or decline", "View") { app.open("menu", "buyins") })
+                if (app.may("reviews") && reviews > 0) add(Need(Tone.ne, "Later", pl(reviews, "review", "reviews") + " to moderate", "", "Moderate") { app.open("menu", "reviews") })
+                if (app.may("content") && drafts > 0) add(Need(Tone.ne, "Later", pl(drafts, "note has", "notes have") + " an unpublished draft", "", "Open") { app.open("menu", "notes") })
             }
-            Sec("01 — À traiter", "${needs.size} élément${if (needs.size > 1) "s" else ""}")
-            if (needs.isEmpty()) Empty("Rien en attente. Les nouvelles commandes arrivent ici et sur Telegram.")
+            Sec("01 — To do", pl(needs.size, "item", "items"))
+            if (needs.isEmpty()) Empty("Nothing waiting. New orders show up here and on Telegram.")
             needs.forEachIndexed { i, nd ->
                 ListRow(nd.run, desc = "${nd.chip} : ${nd.title}. ${nd.sub}") {
                     MonoT((i + 1).toString().padStart(2, '0'), modifier = Modifier.padding(top = 2.dp))
@@ -115,8 +116,8 @@ fun TodayScreen() {
                 }
             }
             if (app.may("orders")) {
-                Sec("02 — Commandes en cours", "en direct")
-                listOf(listOf("nouvelle" to "Nouvelles", "confirmée" to "Confirmées", "expédiée" to "En livraison"), listOf("échec" to "Échecs", "livrée" to "Livrées · 7 jours")).forEach { line ->
+                Sec("02 — Orders in progress", "live")
+                listOf(listOf("nouvelle" to "New", "confirmée" to "Confirmed", "expédiée" to "Out for delivery"), listOf("échec" to "Failed", "livrée" to "Delivered · 7 days")).forEach { line ->
                 Row(Modifier.fillMaxWidth()) {
                     line.forEach { (k, lab) ->
                         val v = if (k == "livrée") t.i("delivered7") else n(k)
@@ -127,20 +128,20 @@ fun TodayScreen() {
                     }
                 }
                 }
-                Sec("03 — Ventes")
-                Seg(listOf(Triple("7", "7 jours", null), Triple("30", "30 jours", null), Triple("90", "90 jours", null)), days.toString(), { days = it.toInt() })
+                Sec("03 — Sales")
+                Seg(listOf(Triple("7", "7 days", null), Triple("30", "30 days", null), Triple("90", "90 days", null)), days.toString(), { days = it.toInt() })
                 val s = t.o("sales")
                 val avg = if (s.i("delivered") > 0) s.l("cash") / s.i("delivered") else null
-                Row { Kpi("Espèces encaissées", Fr.dh(s.l("cash")), modifier = Modifier.weight(1f)); Kpi("Commandes passées", s.i("placed").toString(), modifier = Modifier.weight(1f)) }
-                Row { Kpi("Panier moyen", avg?.let { Fr.dh(it) } ?: "—", modifier = Modifier.weight(1f)); Kpi("Annulées", "${s.i("cancelled")}${if (s.i("placed") > 0) " · ${s.i("cancelled") * 100 / s.i("placed")} %" else ""}", modifier = Modifier.weight(1f)) }
-                Gap(8); MonoT("Espèces reçues par jour · 30 jours")
+                Row { Kpi("Cash collected", Fr.dh(s.l("cash")), modifier = Modifier.weight(1f)); Kpi("Orders placed", s.i("placed").toString(), modifier = Modifier.weight(1f)) }
+                Row { Kpi("Average order", avg?.let { Fr.dh(it) } ?: "—", modifier = Modifier.weight(1f)); Kpi("Cancelled", "${s.i("cancelled")}${if (s.i("placed") > 0) " · ${s.i("cancelled") * 100 / s.i("placed")} %" else ""}", modifier = Modifier.weight(1f)) }
+                Gap(8); MonoT("Cash received per day · 30 days")
                 val per = t.a("perDay").objs().associate { it.s("day") to it.l("cash") }
                 val vals = (29 downTo 0).map { per[Fr.isoDay(it.toLong())] ?: 0L }
-                Bars(vals, "Espèces reçues par jour sur 30 jours, total ${Fr.dh(vals.sum())}")
-                Gap(6); MonoT("Le paiement à la livraison compte quand la boutique a l’argent (livrée + « espèces reçues »).")
+                Bars(vals, "Cash received per day over 30 days, total ${Fr.dh(vals.sum())}")
+                Gap(6); MonoT("Cash on delivery counts once the store has the money (delivered + « cash received »).")
             }
             if (app.may("products") && t.a("lowStock").length() > 0) {
-                Sec("04 — Stock à surveiller", "neuf, 2 ou moins")
+                Sec("04 — Stock to watch", "new, 2 or fewer")
                 t.a("lowStock").objs().forEach { p ->
                     ListRow({ app.open("stock", "product", p.i("id").toString()) }, minH = 52.dp) {
                         Body(listOf(p.s("brand"), p.s("name")).joinToString(" ").trim(), Modifier.weight(1f))
@@ -149,7 +150,7 @@ fun TodayScreen() {
                 }
             }
             if (t.a("recent").length() > 0) {
-                Sec("05 — Activité récente", right = { if (app.may("audit")) LinkBtn("Journal →", { app.open("menu", "audit") }) })
+                Sec("05 — Recent activity", right = { if (app.may("audit")) LinkBtn("Log →", { app.open("menu", "audit") }) })
                 t.a("recent").objs().forEach { r ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         MonoT("${Fr.whenStr(r.s("created_at"))} · ${r.s("user_email").substringBefore("@").ifBlank { "boutique" }}")
@@ -177,9 +178,9 @@ fun StockHub() {
     val l = load { if (app.may("units")) app.api.arr("/units").objs() else emptyList() }
     Screen(onRefresh = { l.reload() }) {
         Lead("Stock")
-        if (app.may("units")) { Gap(8); Btn("+ Réceptionner une occasion", { app.go("intake") }, kind = Kind.Primary, full = true) }
+        if (app.may("units")) { Gap(8); Btn("+ Take in a used unit", { app.go("intake") }, kind = Kind.Primary, full = true) }
         if (app.may("units")) Loaded(l) { units ->
-            Sec("Occasions · où en est chaque unité")
+            Sec("Used units · where each one is")
             val st = listOf("awaiting", "inspecting", "repair", "photos", "ready", "live")
             st.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
@@ -194,7 +195,7 @@ fun StockHub() {
             }
         }
         Sec("Sections")
-        listOf(Triple("products", "Produits", "products"), Triple("units", "Occasions", "units"), Triple("inventory", "Inventaire", "products"), Triple("buyins", "Rachats", "buyins"), Triple("media", "Médias", "products"))
+        listOf(Triple("products", "Products", "products"), Triple("units", "Used units", "units"), Triple("inventory", "Inventory", "products"), Triple("buyins", "Buy-ins", "buyins"), Triple("media", "Media", "products"))
             .filter { app.may(it.third) }.forEach { (k, l2, _) ->
                 ListRow({ app.go(k) }, minH = 56.dp) { Body(l2, Modifier.weight(1f), style = T.bold); Icn(Ic.chevron, null, size = 18.dp) }
             }
@@ -206,21 +207,21 @@ fun MenuScreen() {
     val app = LocalApp.current
     var q by rememberMem("menuQ")
     val groups = listOf(
-        "" to listOf("today" to "Aujourd’hui", "notifs" to "Notifications"),
-        "Vendre" to listOf("orders" to "Commandes", "reviews" to "Avis"),
-        "Stock" to listOf("products" to "Produits", "units" to "Occasions", "inventory" to "Inventaire", "buyins" to "Rachats", "media" to "Médias"),
-        "Vitrine" to listOf("homepage" to "Page d’accueil", "notes" to "Notes", "pages" to "Pages"),
-        "Analyse" to listOf("reports" to "Rapports", "audit" to "Journal d’activité"),
-        "Réglages" to listOf("settings" to "Réglages commerce", "team" to "Équipe et rôles", "security" to "Ma sécurité"),
+        "" to listOf("today" to "Today", "notifs" to "Notifications"),
+        "Sell" to listOf("orders" to "Orders", "reviews" to "Reviews"),
+        "Stock" to listOf("products" to "Products", "units" to "Used units", "inventory" to "Inventory", "buyins" to "Buy-ins", "media" to "Media"),
+        "Storefront" to listOf("homepage" to "Homepage", "notes" to "Notes", "pages" to "Pages"),
+        "Insight" to listOf("reports" to "Reports", "audit" to "Activity log"),
+        "Settings" to listOf("settings" to "Commerce settings", "team" to "Team & roles", "security" to "My security"),
     )
-    val kw = mapOf("orders" to "livraison appel client", "units" to "occasion inspection grade réparation", "inventory" to "stock ajuster registre", "buyins" to "vendez rachat", "homepage" to "accueil sélection hero bandeau", "notes" to "guides", "settings" to "livraison frais garantie telegram google", "security" to "2fa mot de passe appareils", "team" to "membres rôles", "reports" to "chiffre affaires", "audit" to "historique")
+    val kw = mapOf("orders" to "delivery call customer", "units" to "used inspection grade repair", "inventory" to "stock adjust ledger", "buyins" to "sell buy-in", "homepage" to "homepage selection hero banner", "notes" to "guides", "settings" to "delivery fees warranty telegram google", "security" to "2fa password devices", "team" to "members roles", "reports" to "revenue sales", "audit" to "historique")
     val ql = q.trim().lowercase()
     val records = load(ql) {
         if (ql.length < 2) emptyList<Triple<String, String, () -> Unit>>() else buildList {
             if (app.may("orders")) app.api.arr("/orders?q=" + android.net.Uri.encode(ql.take(40))).objs().take(5).forEach { o -> add(Triple(o.s("ref"), "${o.s("customer_name")} · ${o.s("city")}") { app.open("orders", "order", o.i("id").toString()) }) }
             if (app.may("products")) app.api.arr("/products").objs().filter { p -> val ref = if (p.s("condition") == "occasion") unitRef(p.i("id")) else ""; "$ref ${p.s("brand")} ${p.s("name")}".lowercase().contains(ql.replace("tm-u", "tm-u")) }.take(6).forEach { p ->
                 val used = p.s("condition") == "occasion"
-                add(Triple(if (used) unitRef(p.i("id")) else "Produit", "${p.s("brand")} ${p.s("name")}") { if (used && app.may("units")) app.open("stock", "unit", p.i("id").toString()) else app.open("stock", "product", p.i("id").toString()) })
+                add(Triple(if (used) unitRef(p.i("id")) else "Product", "${p.s("brand")} ${p.s("name")}") { if (used && app.may("units")) app.open("stock", "unit", p.i("id").toString()) else app.open("stock", "product", p.i("id").toString()) })
             }
         }
     }
@@ -229,13 +230,13 @@ fun MenuScreen() {
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Body(app.me?.s("name").orEmpty(), style = T.bold); MonoT("${Fr.ROLE[app.role]} · ${app.me?.s("email")}") }
-                Btn("Ma sécurité", { app.go("security") }, small = true)
+                Btn("My security", { app.go("security") }, small = true)
             }
         }
-        SearchField(q, { q = it }, "Section, commande, TM-U…, client")
+        SearchField(q, { q = it }, "Section, order, TM-U…, customer")
         val recs = records.data.orEmpty()
         if (recs.isNotEmpty()) {
-            Sec("Résultats")
+            Sec("Results")
             recs.forEach { (ref, l2, run) -> ListRow(run, minH = 52.dp) { Text(ref, Modifier.padding(end = 4.dp), style = T.ref); Body(l2, Modifier.weight(1f)); Icn(Ic.chevron, null, size = 18.dp) } }
         }
         var any = false
@@ -253,13 +254,13 @@ fun MenuScreen() {
                 }
             }
         }
-        if (!any && recs.isEmpty()) Empty("Rien ne correspond. Essayez une référence (TM-…), un nom de client ou une ville.")
-        Sec("Ce téléphone")
+        if (!any && recs.isEmpty()) Empty("Nothing matches. Try a reference (TM-…), a customer name or a city.")
+        Sec("This phone")
         var on by remember { mutableStateOf(app.store.checksOn) }
-        CheckRow("Vérifier les nouvelles commandes en arrière-plan", on, { on = it; app.store.checksOn = it; Checks.schedule(app.ctx, app.store) }, sub = "Toutes les 15 minutes environ, même app fermée. Les alertes Telegram continuent.")
+        CheckRow("Check for new orders in the background", on, { on = it; app.store.checksOn = it; Checks.schedule(app.ctx, app.store) }, sub = "About every 15 minutes, even with the app closed. Telegram alerts keep working.")
         Gap(8)
-        Btn("Se déconnecter", {
-            app.ask = Ask("Se déconnecter ?", "La session de ce téléphone est fermée sur le serveur.", "Se déconnecter", danger = true) {
+        Btn("Sign out", {
+            app.ask = Ask("Sign out?", "This phone's session is closed on the server.", "Sign out", danger = true) {
                 app.api.logout(); app.store.signOut(); Checks.cancel(app.ctx); app.api.onSignedOut?.invoke(); null
             }
         }, kind = Kind.Danger, full = true)
@@ -275,12 +276,12 @@ fun NotifsScreen() {
     LaunchedEffect(Unit) { app.badges["notifs"] = 0 }
     Screen {
         Gap(8)
-        Small("Les nouvelles commandes, livraisons échouées, rachats et avis repérés par la vérification en arrière-plan. Les alertes Telegram continuent comme avant.")
+        Small("New orders, failed deliveries, buy-ins and reviews found by the background check. Telegram alerts keep working as before.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-            Btn("Vérifier maintenant", { Checks.runNow(app.ctx); app.toast("Vérification lancée") }, small = true)
-            if (list.length() > 0) Btn("Tout marquer comme lu", { app.store.markNotifsRead(); v++ }, small = true)
+            Btn("Check now", { Checks.runNow(app.ctx); app.toast("Check started") }, small = true)
+            if (list.length() > 0) Btn("Mark all as read", { app.store.markNotifsRead(); v++ }, small = true)
         }
-        if (list.length() == 0) Empty("Aucune notification pour l’instant.")
+        if (list.length() == 0) Empty("No notifications yet.")
         (0 until list.length()).map { list.getJSONObject(it) }.forEach { n ->
             val unread = !n.optBoolean("read")
             ListRow({

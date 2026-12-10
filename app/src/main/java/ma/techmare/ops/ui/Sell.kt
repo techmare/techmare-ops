@@ -51,23 +51,23 @@ fun ReviewsScreen() {
     val l = load(f) { app.api.arr("/reviews?status=$f").objs() }
     Screen(onRefresh = { l.reload() }) {
         Gap(8)
-        Seg(listOf(Triple("pending", "À modérer", null), Triple("approved", "Publiés", null), Triple("hidden", "Masqués", null)), f, { f = it })
-        Small("Seuls les clients avec une commande livrée peuvent laisser un avis (lien privé). Publiez les avis honnêtes, même négatifs : ne masquez que les abus, le spam ou les données personnelles.")
+        Seg(listOf(Triple("pending", "To moderate", null), Triple("approved", "Published", null), Triple("hidden", "Hidden", null)), f, { f = it })
+        Small("Only customers with a delivered order can leave a review (private link). Publish honest reviews, including negative ones: hide only abuse, spam or personal data.")
         Loaded(l) { list ->
-            if (list.isEmpty()) Empty(if (f == "pending") "Aucun avis à modérer." else "Rien ici.")
+            if (list.isEmpty()) Empty(if (f == "pending") "No reviews to moderate." else "Nothing here.")
             list.forEach { r ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("★".repeat(r.i("rating")) + "☆".repeat(5 - r.i("rating")), style = T.num, color = C.rust, modifier = Modifier.weight(1f))
                         MonoT(Fr.whenStr(r.s("created_at")))
                     }
-                    if (r.s("text").isNotBlank()) Body("« ${r.s("text")} »") else Small("(sans commentaire)")
-                    if (r.b("has_photo")) { Gap(6); Img("${app.api.base}/api/admin/reviews/${r.i("id")}/photo", Modifier.fillMaxWidth().aspectRatio(4f / 3f), "Photo du client", auth = true, crop = false) }
+                    if (r.s("text").isNotBlank()) Body("« ${r.s("text")} »") else Small("(no comment)")
+                    if (r.b("has_photo")) { Gap(6); Img("${app.api.base}/api/admin/reviews/${r.i("id")}/photo", Modifier.fillMaxWidth().aspectRatio(4f / 3f), "Customer photo", auth = true, crop = false) }
                     MonoT("${r.s("name")} · ${r.s("city")} · ${r.s("ref")} · ${r.s("product_name")}")
                     Gap(6)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (r.s("status") != "approved") Btn("Publier", { app.run(ok = "Avis publié") { app.api.patch("/reviews/${r.i("id")}", jo("status" to "approved")) } }, small = true, kind = Kind.Primary)
-                        if (r.s("status") != "hidden") Btn("Masquer", { app.run(ok = "Avis masqué") { app.api.patch("/reviews/${r.i("id")}", jo("status" to "hidden")) } }, small = true, kind = Kind.Danger)
+                        if (r.s("status") != "approved") Btn("Publish", { app.run(ok = "Review published") { app.api.patch("/reviews/${r.i("id")}", jo("status" to "approved")) } }, small = true, kind = Kind.Primary)
+                        if (r.s("status") != "hidden") Btn("Hide", { app.run(ok = "Review hidden") { app.api.patch("/reviews/${r.i("id")}", jo("status" to "hidden")) } }, small = true, kind = Kind.Danger)
                     }
                 }
                 Hr()
@@ -83,25 +83,25 @@ fun BuyinsScreen() {
     val l = load(f) { app.api.arr("/sell" + if (f.isNotBlank()) "?status=$f" else "").objs() }
     Screen(onRefresh = { l.reload() }) {
         Gap(8)
-        Small("Les personnes qui veulent vous vendre leur matériel (page « Vendez votre matériel »). Demandez des photos sur WhatsApp, puis faites une offre.")
-        Seg(listOf(Triple("", "Toutes", null)) + Fr.BUY.map { (k, v) -> Triple(k, v, null) }, f, { f = it })
+        Small("People who want to sell you their gear (« Vendez votre matériel » page). Ask for photos on WhatsApp, then make an offer.")
+        Seg(listOf(Triple("", "All", null)) + Fr.BUY.map { (k, v) -> Triple(k, v, null) }, f, { f = it })
         Loaded(l) { list ->
-            if (list.isEmpty()) Empty("Aucune demande.")
+            if (list.isEmpty()) Empty("No requests.")
             list.forEach { r ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                     Row { Text(r.s("model"), style = T.h3, modifier = Modifier.weight(1f)); ChipT(Fr.BUY[r.s("status")] ?: r.s("status"), if (r.s("status") == "new") Tone.ac else Tone.ne) }
-                    Small(listOfNotNull(Fr.CAT[r.s("category")] ?: r.s("category"), r.s("condition").ifBlank { null }, r.n("shutter_count")?.let { "${Fr.num(it)} déclenchements" }).joinToString(" · "))
-                    if (r.l("asking_price") > 0) Body("Demande ${Fr.dh(r.l("asking_price"))}", style = T.bold)
-                    if (r.s("accessories").isNotBlank()) Small("Inclus : ${r.s("accessories")}")
-                    if (r.s("note").isNotBlank()) Small("Note : ${r.s("note")}")
+                    Small(listOfNotNull(Fr.CAT[r.s("category")] ?: r.s("category"), r.s("condition").ifBlank { null }, r.n("shutter_count")?.let { "${Fr.num(it)} shutter count" }).joinToString(" · "))
+                    if (r.l("asking_price") > 0) Body("Asks ${Fr.dh(r.l("asking_price"))}", style = T.bold)
+                    if (r.s("accessories").isNotBlank()) Small("Includes: ${r.s("accessories")}")
+                    if (r.s("note").isNotBlank()) Small("Note: ${r.s("note")}")
                     MonoT("${r.s("name")} · ${r.s("city")} · ${r.s("ref")} · ${Fr.whenStr(r.s("created_at"))}")
                     Gap(6)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Btn("Appeler", { app.dial(r.s("phone")) }, small = true, kind = Kind.Dark)
+                        Btn("Call", { app.dial(r.s("phone")) }, small = true, kind = Kind.Dark)
                         Btn("WhatsApp", { app.whatsapp(r.s("phone"), "Bonjour ${Fr.firstName(r.s("name"))}, merci pour votre demande ${r.s("ref")} (${r.s("model")}). Pouvez-vous nous envoyer quelques photos ?") }, small = true, kind = Kind.Whats)
-                        Btn("Statut…", {
-                            app.sheet = Sheet("Demande ${r.s("ref")}", Fr.BUY.map { (k, v) -> Action((if (k == r.s("status")) "✓ " else "") + v) { app.run(ok = "Demande : $v") { app.api.patch("/sell/${r.i("id")}", jo("status" to k)) } } } +
-                                if (app.may("units") && r.s("status") == "bought") listOf(Action("Réceptionner cette unité →") { app.open("stock", "intake", "buyin:${r.i("id")}") }) else emptyList())
+                        Btn("Status…", {
+                            app.sheet = Sheet("Request ${r.s("ref")}", Fr.BUY.map { (k, v) -> Action((if (k == r.s("status")) "✓ " else "") + v) { app.run(ok = "Request: $v") { app.api.patch("/sell/${r.i("id")}", jo("status" to k)) } } } +
+                                if (app.may("units") && r.s("status") == "bought") listOf(Action("Take in this unit →") { app.open("stock", "intake", "buyin:${r.i("id")}") }) else emptyList())
                         }, small = true)
                     }
                 }

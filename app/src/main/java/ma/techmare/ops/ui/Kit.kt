@@ -286,9 +286,9 @@ fun Empty(t: String, modifier: Modifier = Modifier) {
 fun Skeleton(rows: Int = 5) {
     val tr = rememberInfiniteTransition(label = "sk")
     val a by tr.animateFloat(0.55f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "a")
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp).semantics { contentDescription = "Chargement" }) {
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp).semantics { contentDescription = "Loading" }) {
         repeat(rows) { Box(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(62.dp).alpha(a).background(C.mist)) }
-        MonoT("Chargement…")
+        MonoT("Loading…")
     }
 }
 
@@ -350,7 +350,7 @@ val ZeroShape = RoundedCornerShape(0.dp)
 
 /** Compact search box: icon, no separate label (the hint says what it searches), clear button. */
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, desc: String = "Rechercher") {
+fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, desc: String = "Search") {
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     BasicTextField(
@@ -365,7 +365,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
                     if (value.isEmpty()) Text(placeholder, style = T.body.copy(fontSize = 16.sp), color = C.grey, maxLines = 1)
                     inner()
                 }
-                if (value.isNotEmpty()) Box(Modifier.size(48.dp).clickable(role = Role.Button) { onChange("") }.semantics { contentDescription = "Effacer" }, contentAlignment = Alignment.Center) { Icn(Ic.close, null, size = 18.dp) }
+                if (value.isNotEmpty()) Box(Modifier.size(48.dp).clickable(role = Role.Button) { onChange("") }.semantics { contentDescription = "Clear" }, contentAlignment = Alignment.Center) { Icn(Ic.close, null, size = 18.dp) }
             }
         },
     )
@@ -384,8 +384,8 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
                 .clickable(role = Role.Button) { open = true }.semantics { contentDescription = "$label : ${value.ifBlank { "aucune" }}" }.padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(if (value.isBlank()) "Choisir une date" else ma.techmare.ops.data.Fr.dateLabel(value), Modifier.weight(1f), style = T.body.copy(fontSize = 16.sp), color = if (value.isBlank()) C.grey else C.carbon)
-            if (clearable && value.isNotBlank()) Box(Modifier.size(48.dp).clickable(role = Role.Button) { onChange("") }.semantics { contentDescription = "Effacer la date" }, contentAlignment = Alignment.Center) { Icn(Ic.close, null, size = 18.dp) }
+            Text(if (value.isBlank()) "Choose a date" else ma.techmare.ops.data.Fr.dateLabel(value), Modifier.weight(1f), style = T.body.copy(fontSize = 16.sp), color = if (value.isBlank()) C.grey else C.carbon)
+            if (clearable && value.isNotBlank()) Box(Modifier.size(48.dp).clickable(role = Role.Button) { onChange("") }.semantics { contentDescription = "Clear the date" }, contentAlignment = Alignment.Center) { Icn(Ic.close, null, size = 18.dp) }
             else Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icn(Ic.today, null, size = 18.dp) }
         }
     }
@@ -395,7 +395,7 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
         androidx.compose.material3.DatePickerDialog(
             onDismissRequest = { open = false },
             confirmButton = { LinkBtn("OK", { st.selectedDateMillis?.let { onChange(java.time.Instant.ofEpochMilli(it).atOffset(java.time.ZoneOffset.UTC).toLocalDate().toString()) }; open = false }) },
-            dismissButton = { LinkBtn("Annuler", { open = false }, C.annot) },
+            dismissButton = { LinkBtn("Cancel", { open = false }, C.annot) },
         ) { androidx.compose.material3.DatePicker(st, showModeToggle = false) }
     }
 }

@@ -60,14 +60,14 @@ class Api(private val store: Store) {
             else -> b.method(method, rb ?: "{}".toRequestBody(jsonType))
         }
         val res = try { http.newCall(b.build()).execute() } catch (e: IOException) {
-            throw ApiError(0, "Pas de réseau. Vérifiez la connexion et réessayez.")
+            throw ApiError(0, "No network. Check the connection and try again.")
         }
         res.use {
             val text = it.body?.string().orEmpty()
             val parsed = runCatching { JSONTokener(text).nextValue() }.getOrNull()
             if (!it.isSuccessful) {
                 if (it.code == 401) onSignedOut?.invoke()
-                val msg = (parsed as? JSONObject)?.optString("error").orEmpty().ifBlank { "Erreur ${it.code}" }
+                val msg = (parsed as? JSONObject)?.optString("error").orEmpty().ifBlank { "Error ${it.code}" }
                 throw ApiError(it.code, Fr.error(msg, it.code))
             }
             parsed ?: JSONObject()
@@ -77,11 +77,11 @@ class Api(private val store: Store) {
     /** CSV exports: saved to the app's cache so they can be shared (never written anywhere else). */
     suspend fun download(path: String, dir: File): File = withContext(Dispatchers.IO) {
         val req = Request.Builder().url("$base/api/admin$path").header("Authorization", authHeader()).build()
-        val res = try { http.newCall(req).execute() } catch (e: IOException) { throw ApiError(0, "Pas de réseau.") }
+        val res = try { http.newCall(req).execute() } catch (e: IOException) { throw ApiError(0, "No network.") }
         res.use {
             if (!it.isSuccessful) {
                 val msg = runCatching { JSONObject(it.body!!.string()).optString("error") }.getOrNull().orEmpty()
-                throw ApiError(it.code, Fr.error(msg.ifBlank { "Export impossible" }, it.code))
+                throw ApiError(it.code, Fr.error(msg.ifBlank { "Export failed" }, it.code))
             }
             val name = Regex("filename=\"([^\"]+)\"").find(it.header("content-disposition").orEmpty())?.groupValues?.get(1) ?: "export.csv"
             dir.mkdirs()
@@ -103,7 +103,7 @@ class Api(private val store: Store) {
             .header("X-App-Device", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
             .post(body.toString().toRequestBody(jsonType)).build()
         val res = try { http.newCall(req).execute() } catch (e: IOException) {
-            return@withContext Login(error = "Impossible de joindre la boutique. Vérifiez la connexion et l’adresse.")
+            return@withContext Login(error = "Can't reach the store. Check the connection and the address.")
         }
         res.use {
             val d = runCatching { JSONObject(it.body!!.string()) }.getOrElse { JSONObject() }
@@ -111,7 +111,7 @@ class Api(private val store: Store) {
             Login(
                 token = d.optString("token").takeIf { s -> s.isNotBlank() },
                 challenge = d.optString("challenge").takeIf { s -> s.isNotBlank() && s != "null" },
-                error = err?.let { e -> Fr.error(e, it.code) } ?: if (!it.isSuccessful && d.optString("token").isBlank()) "Erreur ${it.code}" else null,
+                error = err?.let { e -> Fr.error(e, it.code) } ?: if (!it.isSuccessful && d.optString("token").isBlank()) "Error ${it.code}" else null,
             )
         }
     }

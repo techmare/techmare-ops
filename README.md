@@ -1,6 +1,6 @@
 # TECHMARE Ops
 
-Android app for running the TECHMARE store from a phone: orders, stock, used units, storefront, reports and settings — the 16 sections of the web backoffice, in French.
+Android app for running the TECHMARE store from a phone: orders, stock, used units, storefront, reports and settings — the 16 sections of the web backoffice, in English. WhatsApp messages to customers and store texts stay French.
 
 - Talks to the live store (`techmare-shop` on Cloudflare) through `/api/admin`, signed in with a token from `/api/app/login`. Roles and two-step sign-in are the same as the web backoffice; the server checks every action.
 - Each phone appears in **Ma sécurité → Appareils connectés** and can be signed out from there.

@@ -48,18 +48,18 @@ fun AppState.move(o: JSONObject, to: String, after: (() -> Unit)? = null) {
     suspend fun send(reason: String) {
         api.patch("/orders/$id", jo("status" to to, "expect" to from, "reason" to reason.ifBlank { null }))
         val undo = Fr.MOVES[to].orEmpty().any { it.first == from }
-        toast("$ref → $label", if (undo) "Annuler" to { run(refresh = true) { api.patch("/orders/$id", jo("status" to from, "expect" to to)) } } else null)
+        toast("$ref → $label", if (undo) "Undo" to { run(refresh = true) { api.patch("/orders/$id", jo("status" to from, "expect" to to)) } } else null)
         after?.invoke()
     }
     if (needsReason) {
         ask = Ask(
-            when (to) { "annulée" -> "Annuler $ref ?"; "échec" -> "Échec de livraison · $ref"; else -> "Colis revenu · $ref" },
-            when (to) { "annulée" -> "Le stock réservé est remis en vente. La raison est gardée dans l’historique."; "échec" -> "Une alerte Telegram part avec la raison."; else -> "Le stock revient en vente. Cette étape est définitive." },
-            if (to == "annulée") "Annuler la commande" else "Enregistrer", danger = to == "annulée",
-            fields = listOf(AskField("reason", if (to == "annulée") "Raison (obligatoire)" else "Raison", placeholder = when (to) { "annulée" -> "Client injoignable 3 fois, doublon…"; "échec" -> "Absent, refuse le colis, mauvaise adresse…"; else -> "Retour livreur le …" })),
+            when (to) { "annulée" -> "Cancel $ref?"; "échec" -> "Delivery failed · $ref"; else -> "Parcel came back · $ref" },
+            when (to) { "annulée" -> "The reserved stock goes back on sale. The reason is kept in the history."; "échec" -> "A Telegram alert is sent with the reason."; else -> "The stock goes back on sale. This step is final." },
+            if (to == "annulée") "Cancel the order" else "Save", danger = to == "annulée",
+            fields = listOf(AskField("reason", if (to == "annulée") "Reason (required)" else "Reason", placeholder = when (to) { "annulée" -> "Customer unreachable 3 times, duplicate…"; "échec" -> "Not home, refused the parcel, wrong address…"; else -> "Returned by the courier on …" })),
         ) { v ->
             val r = v["reason"].orEmpty().trim()
-            if (to == "annulée" && r.isEmpty()) "Donnez une raison pour l’annulation." else { send(r); null }
+            if (to == "annulée" && r.isEmpty()) "Give a reason for the cancellation." else { send(r); null }
         }
     } else run(refresh = true) { send("") }
 }
@@ -73,24 +73,24 @@ fun OrdersScreen() {
     var sort by rememberMem("oSort", "old")
     val l = load(q.trim()) { app.api.arr("/orders" + if (q.isNotBlank()) "?q=" + android.net.Uri.encode(q.trim().take(40)) else "").objs() }
     Screen(refreshing = false, onRefresh = { l.reload() }) {
-        SearchField(q, { q = it }, "Réf., nom, téléphone, ville")
+        SearchField(q, { q = it }, "Ref., name, phone, city")
         val all = l.data.orEmpty()
         val counts = all.groupingBy { it.s("status") }.eachCount()
         val active = setOf("nouvelle", "confirmée", "expédiée", "échec")
         Seg(
-            listOf(Triple("active", "À traiter", all.count { it.s("status") in active }.toString())) +
-                Fr.ST.map { (k, v) -> Triple(k, v, (counts[k] ?: 0).toString()) } + Triple("all", "Toutes", all.size.toString()),
+            listOf(Triple("active", "To do", all.count { it.s("status") in active }.toString())) +
+                Fr.ST.map { (k, v) -> Triple(k, v, (counts[k] ?: 0).toString()) } + Triple("all", "All", all.size.toString()),
             filter, { filter = it },
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Small("Balayez une commande vers la gauche pour l’étape suivante.", Modifier.weight(1f))
-            val sorts = linkedMapOf("old" to "Plus anciennes d’abord", "new" to "Plus récentes d’abord", "total" to "Montant le plus élevé")
-            LinkBtn("Tri ▾", { app.sheet = Sheet("Trier les commandes", sorts.map { (k, v) -> Action((if (k == sort) "✓ " else "") + v) { sort = k } }) })
+            Small("Swipe an order left for its next step.", Modifier.weight(1f))
+            val sorts = linkedMapOf("old" to "Oldest first", "new" to "Newest first", "total" to "Highest amount")
+            LinkBtn("Sort ▾", { app.sheet = Sheet("Sort orders", sorts.map { (k, v) -> Action((if (k == sort) "✓ " else "") + v) { sort = k } }) })
         }
         Loaded(l) { _ ->
             val rows = all.filter { filter == "all" || (filter == "active" && it.s("status") in active) || it.s("status") == filter }
                 .let { r -> when (sort) { "new" -> r.sortedByDescending { it.i("id") }; "total" -> r.sortedByDescending { it.l("total") }; else -> r.sortedBy { it.i("id") } } }
-            if (rows.isEmpty()) Empty(if (q.isNotBlank()) "Aucune commande ne correspond à « $q »." else "Aucune commande dans cette liste.")
+            if (rows.isEmpty()) Empty(if (q.isNotBlank()) "No order matches « $q »." else "No orders in this list.")
             rows.forEach { o -> key(o.i("id")) { OrderRow(o) } }
         }
     }
@@ -134,7 +134,7 @@ fun OrderRow(o: JSONObject) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(Fr.dh(o.l("total")), style = T.num)
                     if (st == "nouvelle" || st == "échec") Box(Modifier.padding(top = 4.dp).size(44.dp).border(1.dp, C.carbon).clickable(role = androidx.compose.ui.semantics.Role.Button) { app.dial(o.s("phone"), o.i("id")) }
-                        .semantics { contentDescription = "Appeler ${o.s("customer_name")}" }, contentAlignment = Alignment.Center) { Icn(Ic.phone, null, size = 18.dp) }
+                        .semantics { contentDescription = "Call ${o.s("customer_name")}" }, contentAlignment = Alignment.Center) { Icn(Ic.phone, null, size = 18.dp) }
                 }
             }
         }
@@ -152,7 +152,7 @@ fun OrderScreen(id: Int) {
     val bar: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = od?.let { o ->
         {
             val next = if (app.may("orders.edit")) Fr.NEXT[o.s("status")] else null
-            Btn("Appeler", { app.dial(o.s("phone"), id) }, Modifier.weight(1f), kind = Kind.Dark, trailing = { Icn(Ic.phone, null, C.paper, 18.dp) })
+            Btn("Call", { app.dial(o.s("phone"), id) }, Modifier.weight(1f), kind = Kind.Dark, trailing = { Icn(Ic.phone, null, C.paper, 18.dp) })
             if (next != null) Btn(next.second, { app.move(o, next.first) }, Modifier.weight(1f), kind = Kind.Primary)
             else Btn("WhatsApp", { app.whatsapp(o.s("phone"), waText(o, app.api.base)) }, Modifier.weight(1f), kind = Kind.Whats)
         }
@@ -170,71 +170,71 @@ fun OrderScreen(id: Int) {
             Body("${o.s("city")} · ${o.s("address")}")
             Row(verticalAlignment = Alignment.Bottom) {
                 MonoT(o.s("phone"), C.carbon, 15, true, Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End) { MonoT("À ENCAISSER"); Text(Fr.dh(o.l("total")), style = T.big) }
+                Column(horizontalAlignment = Alignment.End) { MonoT("TO COLLECT"); Text(Fr.dh(o.l("total")), style = T.big) }
             }
-            if (o.s("note").isNotBlank()) Banner("Note du client : ${o.s("note")}", Tone.wa, Modifier.padding(top = 8.dp))
+            if (o.s("note").isNotBlank()) Banner("Customer note: ${o.s("note")}", Tone.wa, Modifier.padding(top = 8.dp))
             o.a("others").objs().takeIf { it.isNotEmpty() }?.let { others ->
-                Banner("Même téléphone : ${others.joinToString(", ") { "${it.s("ref")} (${Fr.status(it.s("status"))})" }}", Tone.ne, Modifier.padding(top = 8.dp)) {
+                Banner("Same phone: ${others.joinToString(", ") { "${it.s("ref")} (${Fr.status(it.s("status"))})" }}", Tone.ne, Modifier.padding(top = 8.dp)) {
                     Flow { others.forEach { x -> LinkBtn(x.s("ref"), { app.go("order", x.i("id").toString()) }) } }
                 }
             }
 
-            Sec("Contacter")
+            Sec("Contact")
             Btn(waLabel(st), { app.whatsapp(o.s("phone"), waText(o, app.api.base)) }, kind = Kind.Whats, full = true)
-            if (edit) { Gap(6); LinkBtn("Noter le résultat d’un appel", { app.callFor = id }) }
+            if (edit) { Gap(6); LinkBtn("Log a call result", { app.callFor = id }) }
             if (st == "livrée" && o.s("review_token").isNotBlank()) {
                 Gap(4)
-                Btn("Demander un avis (WhatsApp)", {
+                Btn("Ask for a review (WhatsApp)", {
                     app.whatsapp(o.s("phone"), "Bonjour ${Fr.firstName(o.s("customer_name"))}, merci pour votre commande ${o.s("ref")} ! Votre avis nous aide beaucoup : ${app.api.base}/avis/${o.s("review_token")}")
                 }, kind = Kind.Whats, small = true)
             }
 
             if (edit) {
                 val moves = Fr.MOVES[st].orEmpty()
-                Sec("Étape", if (moves.isEmpty()) "définitive" else null)
-                if (moves.isEmpty()) Small("Une commande retournée ne change plus.")
+                Sec("Step", if (moves.isEmpty()) "final" else null)
+                if (moves.isEmpty()) Small("A returned order can't change any more.")
                 val inBar = Fr.NEXT[st]?.first
                 moves.filter { it.first != inBar }.forEach { (to, lab) ->
                     Btn(lab, { app.move(o, to) }, Modifier.padding(vertical = 3.dp), kind = if (to == "annulée") Kind.Danger else Kind.Secondary, full = true)
                 }
-                if (inBar != null) Small("L’étape suivante (« ${Fr.NEXT[st]!!.second} ») est en bas de l’écran.")
-                if (st == "nouvelle") Small("Confirmer est une action à part : appelez d’abord, notez l’appel, puis confirmez.")
+                if (inBar != null) Small("The next step (« ${Fr.NEXT[st]!!.second} ») is at the bottom of the screen.")
+                if (st == "nouvelle") Small("Confirming is a separate step: call first, log the call, then confirm.")
             }
 
-            Sec("Articles", "${items.sumOf { it.i("qty") }} article${if (items.sumOf { it.i("qty") } > 1) "s" else ""}")
+            Sec("Items", "${items.sumOf { it.i("qty") }} item${if (items.sumOf { it.i("qty") } > 1) "s" else ""}")
             items.forEach { it2 ->
                 ListRow(if (app.may("products")) ({ app.open("stock", "product", it2.i("product_id").toString()) }) else null, minH = 52.dp) {
                     Body("${it2.i("qty")} × ${it2.s("name")}", Modifier.weight(1f)); Text(Fr.dh(it2.l("price") * it2.i("qty")), style = T.num)
                 }
             }
-            KV("Livraison", if (o.l("delivery_fee") == 0L) "Offerte" else Fr.dh(o.l("delivery_fee")))
-            KV("À encaisser à la livraison", Fr.dh(o.l("total")), vStyle = T.big)
+            KV("Delivery", if (o.l("delivery_fee") == 0L) "Free" else Fr.dh(o.l("delivery_fee")))
+            KV("To collect on delivery", Fr.dh(o.l("total")), vStyle = T.big)
 
-            Sec("Paiement")
+            Sec("Payment")
             if (edit && st == "livrée") Seg(Fr.PAY.map { (k, v) -> Triple(k, v, null) }, o.s("payment_status").ifBlank { "attente" }, { p ->
-                app.run(ok = "Paiement : ${Fr.PAY[p]}") { app.api.patch("/orders/$id/payment", jo("payment" to p)) }
+                app.run(ok = "Payment: ${Fr.PAY[p]}") { app.api.patch("/orders/$id/payment", jo("payment" to p)) }
             }) else {
                 Body(Fr.PAY[o.s("payment_status").ifBlank { "attente" }] ?: "—", style = T.bold)
-                if (st != "livrée") Small("Les espèces s’enregistrent une fois la commande livrée.")
+                if (st != "livrée") Small("Cash is recorded once the order is delivered.")
             }
-            Small("Le chiffre d’affaires compte quand la commande est livrée et les espèces reçues.")
+            Small("Revenue counts when the order is delivered and the cash received.")
 
-            Sec("Livraison")
-            KV("Livreur", o.s("courier").ifBlank { "—" }, vStyle = T.body)
-            KV("Suivi", o.s("tracking").ifBlank { "—" }, vStyle = T.mono.copy(color = C.carbon))
-            if (edit) Btn("Modifier livreur et suivi", {
-                app.ask = Ask("Livreur et suivi · ${o.s("ref")}", ok = "Enregistrer", fields = listOf(AskField("courier", "Livreur", o.s("courier"), placeholder = "Amana, Cathedis, coursier…"), AskField("tracking", "Numéro de suivi", o.s("tracking")))) { v ->
-                    app.api.patch("/orders/$id/delivery", jo("courier" to v["courier"], "tracking" to v["tracking"])); app.toast("Livraison enregistrée"); null
+            Sec("Delivery")
+            KV("Courier", o.s("courier").ifBlank { "—" }, vStyle = T.body)
+            KV("Tracking", o.s("tracking").ifBlank { "—" }, vStyle = T.mono.copy(color = C.carbon))
+            if (edit) Btn("Edit courier and tracking", {
+                app.ask = Ask("Courier and tracking · ${o.s("ref")}", ok = "Save", fields = listOf(AskField("courier", "Courier", o.s("courier"), placeholder = "Amana, Cathedis, courier…"), AskField("tracking", "Tracking number", o.s("tracking")))) { v ->
+                    app.api.patch("/orders/$id/delivery", jo("courier" to v["courier"], "tracking" to v["tracking"])); app.toast("Delivery saved"); null
                 }
             }, small = true)
 
-            Sec("Historique", right = { if (edit) LinkBtn("+ Note", {
-                app.ask = Ask("Note interne · ${o.s("ref")}", "Visible seulement par l’équipe.", "Ajouter", fields = listOf(AskField("note", "Note", lines = 3))) { v ->
-                    if (v["note"].isNullOrBlank()) "Écrivez quelque chose." else { app.api.post("/orders/$id/events", jo("kind" to "note", "note" to v["note"]!!.trim())); null }
+            Sec("History", right = { if (edit) LinkBtn("+ Note", {
+                app.ask = Ask("Internal note · ${o.s("ref")}", "Only the team sees it.", "Add", fields = listOf(AskField("note", "Note", lines = 3))) { v ->
+                    if (v["note"].isNullOrBlank()) "Write something." else { app.api.post("/orders/$id/events", jo("kind" to "note", "note" to v["note"]!!.trim())); null }
                 }
             }) })
             val ev = o.a("events").objs()
-            if (ev.isEmpty()) Small("Aucun événement.")
+            if (ev.isEmpty()) Small("No events.")
             ev.sortedByDescending { it.s("created_at") }.forEach { e -> EventRow(e) }
         }
     }
@@ -245,8 +245,8 @@ fun EventRow(e: JSONObject) {
     val text = when (e.s("kind")) {
         "status" -> "${e.s("from_status").takeIf { it.isNotBlank() }?.let { Fr.status(it) + " → " } ?: ""}${Fr.status(e.s("to_status"))}" + (e.s("note").takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
         "call" -> "📞 " + e.s("note")
-        "payment" -> "Paiement · " + (Fr.PAY[e.s("from_status")] ?: e.s("from_status")) + " → " + (Fr.PAY[e.s("to_status")] ?: e.s("to_status"))
-        "delivery" -> e.s("note").replace("Courier: ", "Livreur : ").replace("Tracking: ", "Suivi : ").replace("Courier cleared", "Livreur effacé")
+        "payment" -> "Payment · " + (Fr.PAY[e.s("from_status")] ?: e.s("from_status")) + " → " + (Fr.PAY[e.s("to_status")] ?: e.s("to_status"))
+        "delivery" -> e.s("note").replace("Courier: ", "Courier: ").replace("Tracking: ", "Tracking: ").replace("Courier cleared", "Courier cleared")
         else -> e.s("note")
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -256,7 +256,7 @@ fun EventRow(e: JSONObject) {
     Hr()
 }
 
-fun waLabel(st: String) = when (st) { "nouvelle" -> "WhatsApp : confirmer"; "confirmée" -> "WhatsApp : confirmée"; "expédiée" -> "WhatsApp : en route"; "échec" -> "WhatsApp : livraison manquée"; else -> "WhatsApp" }
+fun waLabel(st: String) = when (st) { "nouvelle" -> "WhatsApp: confirm"; "confirmée" -> "WhatsApp: confirmed"; "expédiée" -> "WhatsApp: on its way"; "échec" -> "WhatsApp: missed delivery"; else -> "WhatsApp" }
 fun waText(o: JSONObject, base: String): String {
     val first = Fr.firstName(o.s("customer_name")); val ref = o.s("ref"); val total = Fr.num(o.l("total"))
     val items = o.a("items").objs().joinToString(", ") { (if (it.i("qty") > 1) "${it.i("qty")}× " else "") + it.s("name") }
@@ -279,27 +279,27 @@ fun CallSheet() {
     var note by remember(id) { mutableStateOf("") }
     var busy by remember(id) { mutableStateOf(false) }
     val outcomes = linkedMapOf(
-        "ok" to "Joint · commande confirmée par le client", "later" to "Joint · rappeler plus tard", "noanswer" to "Pas de réponse",
-        "off" to "Téléphone éteint ou numéro erroné", "cancel" to "Le client annule",
+        "ok" to "Reached · customer confirmed the order", "later" to "Reached · call back later", "noanswer" to "No answer",
+        "off" to "Phone off or wrong number", "cancel" to "Customer cancels",
     )
     if (!app.may("orders.edit")) { app.callFor = null; return }
     OpsSheet({ app.callFor = null }) {
-        Text("Résultat de l’appel", style = T.title.copy(fontSize = 20.sp))
-        Small("Enregistré dans l’historique de la commande. Le statut ne change pas tout seul.")
+        Text("Call result", style = T.title.copy(fontSize = 20.sp))
+        Small("Saved in the order history. The status doesn't change by itself.")
         Gap()
         outcomes.forEach { (k, v) -> RadioRow(v, pick == k) { pick = k } }
-        Field("Note (facultatif)", note, { note = it }, placeholder = "Adresse précisée, créneau…")
+        Field("Note (optional)", note, { note = it }, placeholder = "Address details, time slot…")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("Plus tard", { app.callFor = null })
-            Btn("Enregistrer", {
+            Btn("Later", { app.callFor = null })
+            Btn("Save", {
                 busy = true
-                app.run(refresh = true, onError = { busy = false; app.toast(it.message ?: "Erreur") }) {
+                app.run(refresh = true, onError = { busy = false; app.toast(it.message ?: "Error") }) {
                     app.api.post("/orders/$id/events", jo("kind" to "call", "note" to (outcomes[pick] + if (note.isNotBlank()) " · ${note.trim()}" else "")))
                     app.callFor = null
                     when (pick) {
-                        "ok" -> app.toast("Appel noté. Vous pouvez maintenant confirmer la commande.")
-                        "cancel" -> { app.toast("Appel noté."); val o = app.api.obj("/orders/$id"); app.move(o, "annulée") }
-                        else -> app.toast("Appel noté.")
+                        "ok" -> app.toast("Call logged. You can now confirm the order.")
+                        "cancel" -> { app.toast("Call logged."); val o = app.api.obj("/orders/$id"); app.move(o, "annulée") }
+                        else -> app.toast("Call logged.")
                     }
                 }
             }, Modifier.weight(1f), kind = Kind.Primary, enabled = pick.isNotEmpty(), busy = busy)
