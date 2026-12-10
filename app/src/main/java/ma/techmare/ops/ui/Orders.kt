@@ -1,6 +1,9 @@
 package ma.techmare.ops.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,7 +73,7 @@ fun OrdersScreen() {
     var sort by rememberMem("oSort", "old")
     val l = load(q.trim()) { app.api.arr("/orders" + if (q.isNotBlank()) "?q=" + android.net.Uri.encode(q.trim().take(40)) else "").objs() }
     Screen(refreshing = false, onRefresh = { l.reload() }) {
-        Field("Rechercher", q, { q = it }, placeholder = "Réf., nom, téléphone, ville")
+        SearchField(q, { q = it }, "Réf., nom, téléphone, ville")
         val all = l.data.orEmpty()
         val counts = all.groupingBy { it.s("status") }.eachCount()
         val active = setOf("nouvelle", "confirmée", "expédiée", "échec")
@@ -128,7 +131,11 @@ fun OrderRow(o: JSONObject) {
                     Small(items.joinToString(", ") { (if (it.i("qty") > 1) "${it.i("qty")}× " else "") + it.s("name") }, maxLines = 2)
                     if (st == "livrée" && o.s("payment_status") != "reçu") MonoT(Fr.PAY[o.s("payment_status")] ?: "", C.amber)
                 }
-                Text(Fr.dh(o.l("total")), style = T.num)
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(Fr.dh(o.l("total")), style = T.num)
+                    if (st == "nouvelle" || st == "échec") Box(Modifier.padding(top = 4.dp).size(44.dp).border(1.dp, C.carbon).clickable(role = androidx.compose.ui.semantics.Role.Button) { app.dial(o.s("phone"), o.i("id")) }
+                        .semantics { contentDescription = "Appeler ${o.s("customer_name")}" }, contentAlignment = Alignment.Center) { Icn(Ic.phone, null, size = 18.dp) }
+                }
             }
         }
     }
@@ -141,7 +148,16 @@ fun Small(t: String, maxLines: Int) = Text(t, style = T.small, maxLines = maxLin
 fun OrderScreen(id: Int) {
     val app = LocalApp.current
     val l = load(id) { app.api.obj("/orders/$id") }
-    Screen(onRefresh = { l.reload() }) {
+    val od = l.data
+    val bar: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = od?.let { o ->
+        {
+            val next = if (app.may("orders.edit")) Fr.NEXT[o.s("status")] else null
+            Btn("Appeler", { app.dial(o.s("phone"), id) }, Modifier.weight(1f), kind = Kind.Dark, trailing = { Icn(Ic.phone, null, C.paper, 18.dp) })
+            if (next != null) Btn(next.second, { app.move(o, next.first) }, Modifier.weight(1f), kind = Kind.Primary)
+            else Btn("WhatsApp", { app.whatsapp(o.s("phone"), waText(o, app.api.base)) }, Modifier.weight(1f), kind = Kind.Whats)
+        }
+    }
+    Screen(onRefresh = { l.reload() }, bottom = bar) {
         Loaded(l) { o ->
             val st = o.s("status")
             val edit = app.may("orders.edit")
@@ -152,7 +168,10 @@ fun OrderScreen(id: Int) {
             }
             Lead(o.s("customer_name"))
             Body("${o.s("city")} · ${o.s("address")}")
-            MonoT(o.s("phone"), C.carbon, 15, true)
+            Row(verticalAlignment = Alignment.Bottom) {
+                MonoT(o.s("phone"), C.carbon, 15, true, Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) { MonoT("À ENCAISSER"); Text(Fr.dh(o.l("total")), style = T.big) }
+            }
             if (o.s("note").isNotBlank()) Banner("Note du client : ${o.s("note")}", Tone.wa, Modifier.padding(top = 8.dp))
             o.a("others").objs().takeIf { it.isNotEmpty() }?.let { others ->
                 Banner("Même téléphone : ${others.joinToString(", ") { "${it.s("ref")} (${Fr.status(it.s("status"))})" }}", Tone.ne, Modifier.padding(top = 8.dp)) {
@@ -161,10 +180,7 @@ fun OrderScreen(id: Int) {
             }
 
             Sec("Contacter")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("Appeler", { app.dial(o.s("phone"), id) }, Modifier.weight(1f), kind = Kind.Dark, trailing = { Icn(Ic.phone, null, C.paper, 18.dp) })
-                Btn(waLabel(st), { app.whatsapp(o.s("phone"), waText(o, app.api.base)) }, Modifier.weight(1f), kind = Kind.Whats)
-            }
+            Btn(waLabel(st), { app.whatsapp(o.s("phone"), waText(o, app.api.base)) }, kind = Kind.Whats, full = true)
             if (edit) { Gap(6); LinkBtn("Noter le résultat d’un appel", { app.callFor = id }) }
             if (st == "livrée" && o.s("review_token").isNotBlank()) {
                 Gap(4)
@@ -177,9 +193,11 @@ fun OrderScreen(id: Int) {
                 val moves = Fr.MOVES[st].orEmpty()
                 Sec("Étape", if (moves.isEmpty()) "définitive" else null)
                 if (moves.isEmpty()) Small("Une commande retournée ne change plus.")
-                moves.forEachIndexed { i, (to, lab) ->
-                    Btn(lab, { app.move(o, to) }, Modifier.padding(vertical = 3.dp), kind = if (i == 0) Kind.Primary else if (to == "annulée") Kind.Danger else Kind.Secondary, full = true)
+                val inBar = Fr.NEXT[st]?.first
+                moves.filter { it.first != inBar }.forEach { (to, lab) ->
+                    Btn(lab, { app.move(o, to) }, Modifier.padding(vertical = 3.dp), kind = if (to == "annulée") Kind.Danger else Kind.Secondary, full = true)
                 }
+                if (inBar != null) Small("L’étape suivante (« ${Fr.NEXT[st]!!.second} ») est en bas de l’écran.")
                 if (st == "nouvelle") Small("Confirmer est une action à part : appelez d’abord, notez l’appel, puis confirmez.")
             }
 

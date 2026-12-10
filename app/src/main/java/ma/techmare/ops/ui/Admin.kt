@@ -1,5 +1,6 @@
 package ma.techmare.ops.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,14 +71,10 @@ fun ReportsScreen() {
         Loaded(l) { r ->
             fun pct(x: Double?) = x?.let { "${Math.round(it * 100)} %" } ?: "—"
             @Composable fun K(label: String, value: String, def: String, sub: String? = null, m: Modifier) {
-                var open by remember { mutableStateOf(false) }
-                Column(m.padding(2.dp)) {
-                    Kpi(label, value, sub, Modifier.fillMaxWidth())
-                    LinkBtn(if (open) "Masquer" else "Comment c’est compté", { open = !open }, C.annot)
-                    if (open) Small(def)
-                }
+                Column(m.padding(2.dp).androidx_click { app.ask = Ask(label, def, "OK") { null } }) { Kpi(label, value, sub, Modifier.fillMaxWidth()) }
             }
-            Gap(8)
+            Small("Touchez un chiffre pour voir comment il est compté.")
+            Gap(4)
             Row { K("Chiffre livré", Fr.dh(r.l("revenue")), DEFS["revenue"]!!, "${r.i("delivered")} livrée(s)", Modifier.weight(1f)); K("Espèces reçues", Fr.dh(r.o("cash").l("amount")), DEFS["cash"]!!, "${r.o("cash").i("n")} commande(s)", Modifier.weight(1f)) }
             Row { K("Panier moyen livré", r.d("aov")?.let { Fr.dh(it.toLong()) } ?: "—", DEFS["aov"]!!, null, Modifier.weight(1f)); K("Commandes passées", Fr.num(r.i("placed")), DEFS["placed"]!!, "${r.i("cancelled")} annulée(s)", Modifier.weight(1f)) }
             Row { K("Taux de confirmation", pct(r.d("confirmRate")), DEFS["confirmRate"]!!, null, Modifier.weight(1f)); K("Échecs de livraison", pct(r.d("failRate")), DEFS["failRate"]!!, "${r.i("failed")} sur ${r.i("shipped")} remises", Modifier.weight(1f)) }
@@ -119,7 +116,7 @@ fun AuditScreen(arg: String) {
     Screen(onRefresh = { l.reload() }) {
         Gap(8)
         Small("Qui a fait quoi, du plus récent au plus ancien. Gardé tant que la boutique existe.")
-        Field("Rechercher", q, { q = it }, placeholder = "Réf. commande, produit, IP…")
+        SearchField(q, { q = it }, "Réf. commande, produit, IP…")
         Loaded(l) { r ->
             if (next == null && extra.isEmpty()) next = r.s("next").ifBlank { null }
             Select("Type", linkedMapOf("" to "Tout") + r.a("kinds").strs().associateWith { KINDS_FR[it] ?: it }, kind, { kind = it })
@@ -387,3 +384,5 @@ fun device(ua: String): String {
     val br = when { "Edg/" in ua -> "Edge"; "Chrome/" in ua -> "Chrome"; "Firefox/" in ua -> "Firefox"; "Safari/" in ua -> "Safari"; else -> "" }
     return if (br.isNotBlank()) "$br · $os" else os
 }
+
+fun Modifier.androidx_click(onClick: () -> Unit) = this.then(Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick))

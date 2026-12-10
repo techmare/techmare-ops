@@ -57,7 +57,7 @@ fun UnitsScreen() {
         Small("Une fiche par article physique. Une occasion n’est en ligne qu’une fois inspectée, notée, au bon prix et photographiée.")
         Loaded(l) { units ->
             Seg(listOf(Triple("", "Toutes", units.count { it.s("stage") != "sold" }.toString())) + Fr.STAGE.map { (k, v) -> Triple(k, v, units.count { it.s("stage") == k }.toString()) }, f, { f = it })
-            Field("Rechercher", q, { q = it }, placeholder = "TM-U…, modèle, n° de série")
+            SearchField(q, { q = it }, "TM-U…, modèle, n° de série")
             val words = norm(q).split(" ").filter { it.isNotBlank() }
             val list = units.filter { if (f.isBlank()) it.s("stage") != "sold" else it.s("stage") == f }
                 .filter { u -> words.all { w -> norm("${u.s("ref")} ${u.s("brand")} ${u.s("name")} ${u.s("serial")}").contains(w) } }
@@ -88,8 +88,9 @@ fun IntakeScreen(arg: String) {
     var errs by remember { mutableStateOf(mapOf<String, String>()) }
     var busy by remember { mutableStateOf(false) }
     var prefilled by remember { mutableStateOf(false) }
+    val act = remember { arrayOfNulls<() -> Unit>(1) }
     val sources = linkedMapOf("Walk-in seller" to "Vendeur au comptoir", "Buy-in request" to "Demande de rachat (site)", "Supplier" to "Fournisseur", "Trade-in" to "Reprise")
-    Screen {
+    Screen(bottom = { Btn("Créer l’unité →", { act[0]?.invoke() }, Modifier.weight(1f), kind = Kind.Primary, busy = busy) }) {
         Gap(8)
         Small("Elle reçoit sa référence TM-U maintenant et reste hors de la boutique jusqu’à l’inspection, la note et les photos.")
         Loaded(l) { buyins ->
@@ -107,19 +108,19 @@ fun IntakeScreen(arg: String) {
             Select("Provenance", sources, f["source"]!!, { f["source"] = it })
             Select("Demande de rachat liée", linkedMapOf("" to "—") + buyins.filter { it.s("status") != "bought" || it.i("id").toString() == f["buyin_id"] }.associate { it.i("id").toString() to "${it.s("ref")} · ${it.s("model")}" + if (it.l("asking_price") > 0) " · ${Fr.dh(it.l("asking_price"))}" else "" },
                 f["buyin_id"]!!, { f["buyin_id"] = it; if (it.isNotBlank()) f["source"] = "Buy-in request" })
-            Field("Reçue le (AAAA-MM-JJ)", f["acquired_at"]!!, { f["acquired_at"] = it }, mono = true)
+            DateField("Reçue le", f["acquired_at"]!!, { f["acquired_at"] = it })
             if (app.may("costs")) Field("Coût (DH)", f["cost"]!!, { f["cost"] = it.filter(Char::isDigit) }, hint = "privé · jamais sur la boutique", number = true)
             Field("Prix demandé (DH)", f["price"]!!, { f["price"] = it.filter(Char::isDigit); errs = errs - "price" }, hint = "modifiable après l’inspection", number = true, error = errs["price"])
             if (f["category"] == "boitier") Field("Déclenchements", f["shutter_count"]!!, { f["shutter_count"] = it.filter(Char::isDigit) }, number = true)
             Field("Livré avec", f["accessories"]!!, { f["accessories"] = it }, placeholder = "Batterie, chargeur, sangle, bouchon")
             Field("Premier regard (interne)", f["note"]!!, { f["note"] = it }, lines = 3, placeholder = "Caoutchouc de la poignée un peu usé. Écran propre.")
             Gap(12)
-            Btn("Créer l’unité et commencer l’inspection →", {
+            act[0] = ActLambda@{
                 val e = mutableMapOf<String, String>()
                 if (f["name"].isNullOrBlank()) e["name"] = "Le modèle est obligatoire."
                 if (f["category"].isNullOrBlank()) e["category"] = "Choisissez un rayon."
                 if ((f["price"]?.toIntOrNull() ?: 0) < 1) e["price"] = "Indiquez un prix."
-                errs = e; if (e.isNotEmpty()) return@Btn
+                errs = e; if (e.isNotEmpty()) return@ActLambda
                 busy = true
                 scope.launch {
                     try {
@@ -129,7 +130,7 @@ fun IntakeScreen(arg: String) {
                     } catch (x: ApiError) { app.toast(x.message ?: "") }
                     busy = false
                 }
-            }, kind = Kind.Primary, full = true, busy = busy)
+            }
         }
     }
 }
@@ -138,7 +139,24 @@ fun IntakeScreen(arg: String) {
 fun UnitScreen(id: Int) {
     val app = LocalApp.current
     val l = load(id) { app.api.obj("/units/$id") }
-    Screen(onRefresh = { l.reload() }) { Loaded(l) { u -> UnitBody(u) } }
+    val bar: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = l.data?.let { u -> { UnitActions(u) } }
+    Screen(onRefresh = { l.reload() }, bottom = bar) { Loaded(l) { u -> UnitBody(u) } }
+}
+
+/** The unit's next step, fixed at the bottom: publish when it can be, otherwise what is missing. */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.UnitActions(u: JSONObject) {
+    val app = LocalApp.current
+    val id = u.i("id")
+    val probs = u.a("problems").strs()
+    when {
+        u.s("stage") == "live" -> Btn("Retirer de la boutique", { app.run(ok = "Retirée de la boutique") { app.api.post("/units/$id/publish", jo("on" to false)) } }, Modifier.weight(1f))
+        u.i("stock") > 0 && probs.isEmpty() -> Btn("Publier à ${Fr.dh(u.l("price"))}", {
+            app.ask = Ask("Mettre ${u.s("ref")} en ligne ?", "À ${Fr.dh(u.l("price"))}. Elle apparaît tout de suite sur la boutique.", "Publier") { app.api.post("/units/$id/publish", jo("on" to true)); app.toast("En ligne"); null }
+        }, Modifier.weight(1f), kind = Kind.Primary)
+        u.i("stock") > 0 && (u.b("demo") || u.i("own_photos") < 3) -> Btn("Photos (${if (u.b("demo")) 0 else u.i("own_photos")}/3)", { app.go("product", id.toString()) }, Modifier.weight(1f), kind = Kind.Dark, trailing = { Icn(Ic.camera, null, C.paper, 18.dp) })
+        else -> Column(Modifier.weight(1f)) { MonoT(if (u.i("stock") > 0) "À FAIRE" else "VENDUE"); Small(if (u.i("stock") > 0) probs.joinToString(" · ") { Fr.problem(it) } else "Plus en stock.", maxLines = 2) }
+    }
 }
 
 @Composable
@@ -163,12 +181,6 @@ private fun UnitBody(u: JSONObject) {
     if (probs.isNotEmpty() && u.i("stock") > 0 && u.s("stage") != "live") Banner("Pas encore publiable : " + probs.joinToString(" · ") { Fr.problem(it) } + ".", Tone.wa)
     Gap(8)
     Flow {
-        when {
-            u.s("stage") == "live" -> Btn("Retirer de la boutique", { app.run(ok = "Retirée de la boutique") { app.api.post("/units/$id/publish", jo("on" to false)) } }, small = true)
-            u.i("stock") > 0 -> Btn("Publier", {
-                app.ask = Ask("Mettre ${u.s("ref")} en ligne ?", "À ${Fr.dh(u.l("price"))}. Elle apparaît tout de suite sur la boutique.", "Publier") { app.api.post("/units/$id/publish", jo("on" to true)); app.toast("En ligne"); null }
-            }, small = true, kind = Kind.Primary, enabled = probs.isEmpty())
-        }
         if (u.s("slug").isNotBlank()) Btn(if (u.b("active")) "Voir sur la boutique" else "Aperçu", { app.go("preview", "/p/${u.s("slug")}") }, small = true)
     }
 
@@ -216,7 +228,7 @@ private fun UnitBody(u: JSONObject) {
     val r = remember(u) { mutableStateMapOf("serial" to u.s("serial"), "source" to u.s("source"), "acquired_at" to u.s("acquired_at"), "accessories" to u.s("accessories")) }
     if (app.may("costs")) Field("Numéro de série · privé", r["serial"]!!, { r["serial"] = it }, mono = true)
     Field("Provenance", r["source"]!!, { r["source"] = it })
-    Field("Reçue le", r["acquired_at"]!!, { r["acquired_at"] = it }, mono = true)
+    DateField("Reçue le", r["acquired_at"]!!, { r["acquired_at"] = it })
     Field("Livrée avec", r["accessories"]!!, { r["accessories"] = it })
     if (u.has("buyin") && !u.isNull("buyin")) u.o("buyin").let { b -> Small("Rachat ${b.s("ref")} · ${b.s("model")}" + if (b.l("asking_price") > 0) " · demandé ${Fr.dh(b.l("asking_price"))}" else "") }
     Btn("Enregistrer la réception", { patch(JSONObject().apply { r.forEach { (k, v) -> if (k != "serial" || app.may("costs")) put(k, v) } }) }, full = true)

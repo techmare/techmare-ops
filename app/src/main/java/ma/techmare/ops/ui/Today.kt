@@ -116,14 +116,16 @@ fun TodayScreen() {
             }
             if (app.may("orders")) {
                 Sec("02 — Commandes en cours", "en direct")
-                Row(Modifier.fillMaxWidth().border(1.dp, C.carbon)) {
-                    listOf("nouvelle" to "Nouvelles", "confirmée" to "Confirmées", "expédiée" to "En livraison", "livrée" to "Livrées · 7 j", "échec" to "Échecs").forEach { (k, lab) ->
+                listOf(listOf("nouvelle" to "Nouvelles", "confirmée" to "Confirmées", "expédiée" to "En livraison"), listOf("échec" to "Échecs", "livrée" to "Livrées · 7 jours")).forEach { line ->
+                Row(Modifier.fillMaxWidth()) {
+                    line.forEach { (k, lab) ->
                         val v = if (k == "livrée") t.i("delivered7") else n(k)
-                        Column(Modifier.weight(1f).heightIn(min = 64.dp).clickable(role = Role.Button) { app.mem["oFilter"] = k; app.open("orders") }.border(0.5.dp, C.carbon).padding(6.dp).semantics(mergeDescendants = true) {}) {
-                            Text(lab, style = T.small.copy(fontSize = 11.sp, lineHeight = 13.sp), color = C.carbon)
-                            Text(v.toString(), style = T.big.copy(fontSize = 20.sp), color = if (v == 0) C.carbon else when (k) { "nouvelle" -> C.rust; "échec" -> C.red; "livrée" -> C.green; else -> C.carbon })
+                        Column(Modifier.weight(1f).heightIn(min = 72.dp).border(0.5.dp, C.carbon).clickable(role = Role.Button) { app.mem["oFilter"] = k; app.open("orders") }.padding(10.dp).semantics(mergeDescendants = true) {}) {
+                            Text(lab, style = T.small.copy(fontSize = 13.sp), color = C.carbon)
+                            Text(v.toString(), style = T.big, color = if (v == 0) C.carbon else when (k) { "nouvelle" -> C.rust; "échec" -> C.red; "livrée" -> C.green; else -> C.carbon })
                         }
                     }
+                }
                 }
                 Sec("03 — Ventes")
                 Seg(listOf(Triple("7", "7 jours", null), Triple("30", "30 jours", null), Triple("90", "90 jours", null)), days.toString(), { days = it.toInt() })
@@ -230,7 +232,7 @@ fun MenuScreen() {
                 Btn("Ma sécurité", { app.go("security") }, small = true)
             }
         }
-        Field("Rechercher une section, une commande, une référence", q, { q = it }, placeholder = "TM-…, nom, ville, TM-U0012, stock…")
+        SearchField(q, { q = it }, "Section, commande, TM-U…, client")
         val recs = records.data.orEmpty()
         if (recs.isNotEmpty()) {
             Sec("Résultats")

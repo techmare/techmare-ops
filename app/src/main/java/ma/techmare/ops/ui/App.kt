@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.ime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -178,13 +179,18 @@ fun <T> Loaded(l: Load<T>, content: @Composable (T) -> Unit) {
 /** A scrolling screen with the standard margins, and pull to refresh. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Screen(refreshing: Boolean = false, onRefresh: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Screen(refreshing: Boolean = false, onRefresh: (() -> Unit)? = null, bottom: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val body = @Composable {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = if (bottom != null) 24.dp else 40.dp)) {
             Column(Modifier.widthIn(max = 760.dp), content = content)
         }
     }
-    if (onRefresh != null) PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) { body() } else body()
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
+            if (onRefresh != null) PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) { body() } else body()
+        }
+        if (bottom != null) ActionBar(bottom)
+    }
 }
 
 // ---------- screens and permissions ----------
@@ -275,7 +281,8 @@ fun Shell() {
                 val r = app.top
                 androidx.compose.runtime.key(app.tab, app.stacks.getValue(app.tab).size, r) { Router(r) }
             }
-            BottomBar()
+            // The keyboard takes the space of the tab bar while typing.
+            if (!androidx.compose.foundation.layout.WindowInsets.isImeVisibleCompat()) BottomBar()
         }
         SnackHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
         AskSheet(); ActionSheet(); CallSheet()
@@ -438,3 +445,8 @@ fun Gap(h: Int = 8) = Spacer(Modifier.height(h.dp))
 @Composable
 fun WGap(w: Int = 8) = Spacer(Modifier.width(w.dp))
 val Transparent = Color.Transparent
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisibleCompat(): Boolean =
+    androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0

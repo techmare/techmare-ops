@@ -347,3 +347,64 @@ fun ResultSeg(value: String, onPick: (String) -> Unit, name: String) {
 
 val Pad = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp)
 val ZeroShape = RoundedCornerShape(0.dp)
+
+/** Compact search box: icon, no separate label (the hint says what it searches), clear button. */
+@Composable
+fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, desc: String = "Rechercher") {
+    val src = remember { MutableInteractionSource() }
+    val focused by src.collectIsFocusedAsState()
+    BasicTextField(
+        value, onChange, interactionSource = src, singleLine = true, textStyle = T.body.copy(fontSize = 16.sp), cursorBrush = SolidColor(C.carbon),
+        keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp).background(C.white)
+            .border(if (focused) 2.dp else 1.dp, if (focused) C.carbon else C.annot).semantics { contentDescription = desc },
+        decorationBox = { inner ->
+            Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icn(Ic.search, null, C.annot, 18.dp)
+                Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp)) {
+                    if (value.isEmpty()) Text(placeholder, style = T.body.copy(fontSize = 16.sp), color = C.grey, maxLines = 1)
+                    inner()
+                }
+                if (value.isNotEmpty()) Box(Modifier.size(48.dp).clickable(role = Role.Button) { onChange("") }.semantics { contentDescription = "Effacer" }, contentAlignment = Alignment.Center) { Icn(Ic.close, null, size = 18.dp) }
+            }
+        },
+    )
+}
+
+/** A date (yyyy-MM-dd) chosen with the calendar instead of typed. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, clearable: Boolean = false) {
+    var open by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text(label, style = T.label)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).background(C.white).border(1.dp, C.annot)
+                .clickable(role = Role.Button) { open = true }.semantics { contentDescription = "$label : ${value.ifBlank { "aucune" }}" }.padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(if (value.isBlank()) "Choisir une date" else ma.techmare.ops.data.Fr.dateLabel(value), Modifier.weight(1f), style = T.body.copy(fontSize = 16.sp), color = if (value.isBlank()) C.grey else C.carbon)
+            if (clearable && value.isNotBlank()) Box(Modifier.size(48.dp).clickable(role = Role.Button) { onChange("") }.semantics { contentDescription = "Effacer la date" }, contentAlignment = Alignment.Center) { Icn(Ic.close, null, size = 18.dp) }
+            else Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icn(Ic.today, null, size = 18.dp) }
+        }
+    }
+    if (open) {
+        val init = runCatching { java.time.LocalDate.parse(value).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull() ?: System.currentTimeMillis()
+        val st = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = init)
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = { LinkBtn("OK", { st.selectedDateMillis?.let { onChange(java.time.Instant.ofEpochMilli(it).atOffset(java.time.ZoneOffset.UTC).toLocalDate().toString()) }; open = false }) },
+            dismissButton = { LinkBtn("Annuler", { open = false }, C.annot) },
+        ) { androidx.compose.material3.DatePicker(st, showModeToggle = false) }
+    }
+}
+
+/** Fixed action bar at the bottom of a screen: the main action stays under the thumb. */
+@Composable
+fun ActionBar(content: @Composable RowScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(C.paper)) {
+        HorizontalDivider(color = C.carbon, thickness = 1.dp)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+    }
+}

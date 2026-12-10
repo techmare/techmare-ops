@@ -83,7 +83,7 @@ fun ProductsScreen() {
             Btn("Exporter", { exportSheet(app, "products", "Produits") }, small = true)
             if (app.may("delete")) Btn("Archivés", { app.go("archived") }, small = true)
         }
-        Field("Rechercher", q, { q = it }, placeholder = "Marque, nom, rayon, TM-U…")
+        SearchField(q, { q = it }, "Marque, nom, rayon, TM-U…")
         Loaded(l) { (all, hist) ->
             Seg(PVIEWS.mapNotNull { (k, v) -> val c = all.count(v.second); if (k != "all" && c == 0 && k != view) null else Triple(k, v.first, c.toString()) }, view, { view = it })
             val words = norm(q).split(" ").filter { it.isNotBlank() }
@@ -232,7 +232,36 @@ private fun ProductForm(p: JSONObject, isNew: Boolean) {
     }
     val used = f["condition"] == "occasion"
     val cat = f["category"].orEmpty()
-    Screen {
+    val save: () -> Unit = {
+        val e = mutableMapOf<String, String>()
+        if (f["name"].isNullOrBlank()) e["name"] = "Le nom est obligatoire."
+        if (f["price"].isNullOrBlank()) e["price"] = "Le prix est obligatoire."
+        val missing = insp.entries.firstOrNull { (_, v) -> (v.first == "defect" || v.first == "nt") && v.second.isBlank() }
+        if (used && missing != null) e["insp"] = "Décrivez chaque défaut (et pourquoi un contrôle n’a pas été testé)."
+        errs = e
+        if (e.isNotEmpty()) { app.toast(e.values.first()) } else {
+        busy = true
+        scope.launch {
+            try {
+                val body = JSONObject()
+                f.forEach { (k, v) -> if (k != "active" && !(k == "stock" && !isNew)) body.put(k, v) }
+                body.put("active", f["active"] == "1")
+                if (!isNew) body.put("version", p.i("version"))
+                body.put("inspection", if (used) inspJson(inspDate, insp) else "")
+                body.put("images", JSONArray().apply { pics.forEach { put(if (it.id != null) jo("id" to it.id) else it.data) } })
+                val saved = (if (isNew) app.api.post("/products", body) else app.api.put("/products/${p.i("id")}", body)) as JSONObject
+                dirty = false; app.dirtyGuard = null
+                app.toast(if (used && f["active"] == "1" && !saved.b("active")) "Enregistré masqué : terminez inspection, grade et 3 photos, puis publiez depuis Occasions." else if (isNew) "Produit créé" else "Enregistré")
+                if (isNew) app.replace("product", saved.i("id").toString()) else app.refresh()
+            } catch (x: ApiError) {
+                if (x.status == 409) conflict = true
+                app.toast(x.message ?: "Erreur")
+            }
+            busy = false
+        }
+        }
+    }
+    Screen(bottom = { Btn(if (isNew) "Créer le produit" else "Enregistrer", save, Modifier.weight(1f), kind = Kind.Primary, busy = busy) }) {
         Gap(8)
         if (!isNew) {
             MonoT(listOf(if (used) "Occasion" else "Neuf", pref(p), if (p.b("active")) "en ligne" else "masqué").filter { it.isNotBlank() }.joinToString(" · ").uppercase())
@@ -309,35 +338,6 @@ private fun ProductForm(p: JSONObject, isNew: Boolean) {
         Field("Description", f["description"].orEmpty(), { set("description", it) }, lines = 6)
         Field("Fiche technique (« Libellé : valeur », une par ligne)", f["specs"].orEmpty(), { set("specs", it) }, lines = 5, placeholder = "Capteur : plein format 33 Mpx")
 
-        Gap(16)
-        Btn(if (isNew) "Créer le produit" else "Enregistrer", {
-            val e = mutableMapOf<String, String>()
-            if (f["name"].isNullOrBlank()) e["name"] = "Le nom est obligatoire."
-            if (f["price"].isNullOrBlank()) e["price"] = "Le prix est obligatoire."
-            val missing = insp.entries.firstOrNull { (_, v) -> (v.first == "defect" || v.first == "nt") && v.second.isBlank() }
-            if (used && missing != null) e["insp"] = "Décrivez chaque défaut (et pourquoi un contrôle n’a pas été testé)."
-            errs = e
-            if (e.isNotEmpty()) { app.toast(e.values.first()); return@Btn }
-            busy = true
-            scope.launch {
-                try {
-                    val body = JSONObject()
-                    f.forEach { (k, v) -> if (k != "active" && !(k == "stock" && !isNew)) body.put(k, v) }
-                    body.put("active", f["active"] == "1")
-                    if (!isNew) body.put("version", p.i("version"))
-                    body.put("inspection", if (used) inspJson(inspDate, insp) else "")
-                    body.put("images", JSONArray().apply { pics.forEach { put(if (it.id != null) jo("id" to it.id) else it.data) } })
-                    val saved = (if (isNew) app.api.post("/products", body) else app.api.put("/products/${p.i("id")}", body)) as JSONObject
-                    dirty = false; app.dirtyGuard = null
-                    app.toast(if (used && f["active"] == "1" && !saved.b("active")) "Enregistré masqué : terminez inspection, grade et 3 photos, puis publiez depuis Occasions." else if (isNew) "Produit créé" else "Enregistré")
-                    if (isNew) app.replace("product", saved.i("id").toString()) else app.refresh()
-                } catch (x: ApiError) {
-                    if (x.status == 409) conflict = true
-                    app.toast(x.message ?: "Erreur")
-                }
-                busy = false
-            }
-        }, kind = Kind.Primary, full = true, busy = busy)
         if (!isNew) {
             Gap(8)
             Flow {
@@ -370,8 +370,7 @@ fun InspectionEditor(cat: String, m: MutableMap<String, Pair<String, String>>, d
     val list = Fr.CHECKS[cat].orEmpty()
     val done = list.count { (k, _) -> m[k]?.first?.isNotBlank() == true }
     Sec("Inspection", "$done / ${list.size}")
-    Field("Inspecté le (AAAA-MM-JJ)", date, onDate, placeholder = Fr.isoDay(0), mono = true)
-    if (date.isBlank()) LinkBtn("Aujourd’hui", { onDate(Fr.isoDay(0)) })
+    DateField("Inspecté le", date, onDate)
     list.forEach { (k, lab) ->
         val (r, note) = m[k] ?: ("" to "")
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,7 +60,7 @@ fun InventoryScreen(arg: String) {
                 AdjustForm(sel, reasons)
             }
             Sec("Stock maintenant", "disponible + en commande")
-            Field("Rechercher", q, { q = it }, placeholder = "Produit, TM-U…")
+            SearchField(q, { q = it }, "Produit, TM-U…")
             val words = norm(q).split(" ").filter { it.isNotBlank() }
             products.filter { p -> words.all { norm("${p.label()} ${pref(p)}").contains(it) } }.forEach { p ->
                 val on = p.i("id").toString() == pick
@@ -100,7 +101,9 @@ private fun AdjustForm(p: JSONObject, reasons: Map<String, String>) {
         Field("Changement", ch, { ch = it.filter { x -> x.isDigit() || x == '-' || x == '+' }; err = null }, Modifier.weight(1f), placeholder = "+5 ou -1", mono = true)
         Column(Modifier.padding(start = 16.dp)) { MonoT("Nouveau disponible"); Text(((p.i("stock") + (c ?: 0))).toString(), style = T.big, color = if (p.i("stock") + (c ?: 0) < 0) C.red else C.carbon) }
     }
-    Seg(listOf(Triple("-1", "−1", null), Triple("+1", "+1", null), Triple("+5", "+5", null)), "", { ch = it })
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(-5, -1, 1, 5).forEach { d -> Btn(if (d > 0) "+$d" else "−${-d}", { val n = (c ?: 0) + d; ch = if (n > 0) "+$n" else if (n == 0) "" else n.toString(); err = null }, Modifier.weight(1f), small = true, desc = "Changement ${if (d > 0) "+" else ""}$d") }
+    }
     Select("Raison", linkedMapOf("" to "— choisir —") + reasons, reason, { reason = it; err = null })
     Field("Note ou document (facultatif)", note, { note = it }, placeholder = "Facture fournisseur, ce qui s’est passé…")
     err?.let { Err(it) }
@@ -150,7 +153,7 @@ fun MediaScreen() {
             }
             Gap(8)
             Seg(listOf(Triple("", "Toutes", n.toString())) + tot.map { Triple(it.s("kind"), Fr.KIND[it.s("kind")] ?: it.s("kind"), it.i("n").toString()) }, kind, { kind = it; page = 0 })
-            Field("Rechercher", q, { q = it; page = 0 }, placeholder = "Produit ou crédit")
+            SearchField(q, { q = it; page = 0 }, "Produit ou crédit")
             val rows = r.a("rows").objs()
             if (rows.isEmpty()) Empty("Aucune photo.")
             rows.chunked(2).forEach { pair ->
@@ -218,15 +221,16 @@ fun DraftBar(sf: JSONObject, previewPath: String) {
 fun HomepageScreen() {
     val app = LocalApp.current
     val l = load { app.api.obj("/storefront") to app.api.arr("/products").objs() }
-    Screen(onRefresh = { l.reload() }) {
+    val act = remember { arrayOfNulls<() -> Unit>(1) }
+    Screen(onRefresh = { l.reload() }, bottom = { Btn("Enregistrer le brouillon", { act[0]?.invoke() }, Modifier.weight(1f), kind = Kind.Primary) }) {
         Gap(8)
         Small("Sections, hero, produits mis en avant et bandeau. Les textes du fondateur et « À propos » sont dans Pages.")
-        Loaded(l) { (sf, products) -> HomepageForm(sf, products) }
+        Loaded(l) { (sf, products) -> HomepageForm(sf, products, act) }
     }
 }
 
 @Composable
-private fun HomepageForm(sf: JSONObject, products: List<JSONObject>) {
+private fun HomepageForm(sf: JSONObject, products: List<JSONObject>, act: Array<(() -> Unit)?>) {
     val app = LocalApp.current
     val v = sf.o("values")
     val sections = sf.o("sections")
@@ -257,13 +261,13 @@ private fun HomepageForm(sf: JSONObject, products: List<JSONObject>) {
     order.forEachIndexed { i, (k, on) ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             CheckRow(Fr.SECTIONS[k] ?: sections.s(k), on, { order[i] = k to it }, Modifier.weight(1f))
-            Btn("↑", { order.add(i - 1, order.removeAt(i)) }, small = true, enabled = i > 0, desc = "Monter ${Fr.SECTIONS[k]}")
-            Btn("↓", { order.add(i + 1, order.removeAt(i)) }, small = true, enabled = i < order.size - 1, desc = "Descendre ${Fr.SECTIONS[k]}")
+            Btn("↑", { order.add(i - 1, order.removeAt(i)) }, Modifier.size(48.dp), small = true, enabled = i > 0, desc = "Monter ${Fr.SECTIONS[k]}")
+            Btn("↓", { order.add(i + 1, order.removeAt(i)) }, Modifier.size(48.dp), small = true, enabled = i < order.size - 1, desc = "Descendre ${Fr.SECTIONS[k]}")
         }
     }
     Sec("Produits mis en avant", "${featured.size} choisis")
     Small("Montrés comme « Meilleures ventes » s’il y a de vraies ventes sur 90 jours, sinon comme « Notre sélection », dans l’ordre où vous les cochez.")
-    Field("Filtrer", fq, { fq = it })
+    SearchField(fq, { fq = it }, "Filtrer les produits")
     online.filter { fq.isBlank() || norm(lab(it)).contains(norm(fq)) }.take(60).forEach { p ->
         val n = featured.indexOf(p.i("id"))
         CheckRow((if (n >= 0) "${n + 1}. " else "") + lab(p), n >= 0, { c -> featured.remove(p.i("id")); if (c) featured.add(p.i("id")) })
@@ -276,8 +280,8 @@ private fun HomepageForm(sf: JSONObject, products: List<JSONObject>) {
     Field("Texte du bouton", f["site_promo_cta"]!!, { f["site_promo_cta"] = it.take(40) }, placeholder = "Voir les offres")
     Field("Lien du bouton (/page ou https://…)", f["site_promo_url"]!!, { f["site_promo_url"] = it.take(200) }, placeholder = "/bonnes-affaires", mono = true)
     Select("Photo", photoOpts("Pas de photo"), f["site_promo_product"]!!, { f["site_promo_product"] = it })
-    Field("Du (AAAA-MM-JJ)", f["site_promo_from"]!!, { f["site_promo_from"] = it }, mono = true)
-    Field("Au (AAAA-MM-JJ)", f["site_promo_to"]!!, { f["site_promo_to"] = it }, mono = true)
+    DateField("Du", f["site_promo_from"]!!, { f["site_promo_from"] = it }, clearable = true)
+    DateField("Au", f["site_promo_to"]!!, { f["site_promo_to"] = it }, clearable = true)
     Sec("Ordre des marques")
     Small("Une marque par ligne, dans l’ordre voulu. Les autres suivent, triées par stock.")
     Field("Marques", f["site_brands"]!!, { f["site_brands"] = it }, lines = 4, placeholder = "Sony\nCanon\nNikon")
@@ -287,15 +291,15 @@ private fun HomepageForm(sf: JSONObject, products: List<JSONObject>) {
     Sec("Mention matériel neuf")
     Field("Note sur les produits neufs", f["site_new_note"]!!, { f["site_new_note"] = it.take(120) }, placeholder = "Neuf, original, dans son emballage d’origine.")
     Gap(16)
-    Btn("Enregistrer le brouillon", {
-        if (promoOn && f["site_promo_title"].isNullOrBlank()) { app.toast("Ajoutez un titre pour afficher le bandeau."); return@Btn }
+    act[0] = ActLambda@{
+        if (promoOn && f["site_promo_title"].isNullOrBlank()) { app.toast("Ajoutez un titre pour afficher le bandeau."); return@ActLambda }
         val body = JSONObject()
         f.forEach { (k, x) -> body.put(k, if (k == "site_brands") x.lines().map { it.trim() }.filter { it.isNotBlank() }.joinToString(",") else x) }
         body.put("site_promo_on", if (promoOn) "1" else "")
         body.put("site_sections", order.filter { it.second }.joinToString(",") { it.first })
         body.put("site_featured", featured.joinToString(","))
         app.run(ok = "Brouillon enregistré. Vérifiez l’aperçu, puis publiez.") { app.api.put("/storefront", body) }
-    }, kind = Kind.Primary, full = true)
+    }
     Gap(24)
 }
 
@@ -303,7 +307,8 @@ private fun HomepageForm(sf: JSONObject, products: List<JSONObject>) {
 fun PagesScreen() {
     val app = LocalApp.current
     val l = load { app.api.obj("/storefront") }
-    Screen(onRefresh = { l.reload() }) {
+    val act = remember { arrayOfNulls<() -> Unit>(1) }
+    Screen(onRefresh = { l.reload() }, bottom = { Btn("Enregistrer le brouillon", { act[0]?.invoke() }, Modifier.weight(1f), kind = Kind.Primary) }) {
         Gap(8)
         Small("Textes en français. Les textes de livraison, retours et garantie viennent des Réglages commerce, pour que chaque page dise la même chose.")
         Loaded(l) { sf ->
@@ -322,7 +327,7 @@ fun PagesScreen() {
             Field("« Ce que nous proposons »", f["site_about_offer"]!!, { f["site_about_offer"] = it.take(500) }, lines = 3)
             Small("« Pourquoi nous faire confiance » et « Comment ça marche » viennent des réglages commerce.")
             Gap(16)
-            Btn("Enregistrer le brouillon", { app.run(ok = "Brouillon enregistré. Vérifiez l’aperçu, puis publiez.") { app.api.put("/storefront", JSONObject(f.toMap())) } }, kind = Kind.Primary, full = true)
+            act[0] = { app.run(ok = "Brouillon enregistré. Vérifiez l’aperçu, puis publiez.") { app.api.put("/storefront", JSONObject(f.toMap())) } }
         }
     }
 }
@@ -351,8 +356,8 @@ fun NotesScreen() {
                     }
                     Column {
                         fun reorder(j: Int) { val o = notes.map { it.s("slug") }.toMutableList(); o.add(j, o.removeAt(i)); app.run { app.api.put("/notes/order", jo("order" to JSONArray(o))) } }
-                        Btn("↑", { reorder(i - 1) }, small = true, enabled = i > 0, desc = "Monter")
-                        Btn("↓", { reorder(i + 1) }, small = true, enabled = i < notes.size - 1, desc = "Descendre")
+                        Btn("↑", { reorder(i - 1) }, Modifier.size(48.dp), small = true, enabled = i > 0, desc = "Monter ${n.s("title")}")
+                        Btn("↓", { reorder(i + 1) }, Modifier.size(48.dp), small = true, enabled = i < notes.size - 1, desc = "Descendre ${n.s("title")}")
                     }
                 }
             }
@@ -365,7 +370,8 @@ fun NotesScreen() {
 fun NoteScreen(slug: String) {
     val app = LocalApp.current
     val l = load(slug) { if (slug.isBlank()) JSONObject().put("can_publish", app.may("publish")) else app.api.obj("/notes/$slug") }
-    Screen(onRefresh = if (slug.isNotBlank()) ({ l.reload() }) else null) {
+    val act = remember { arrayOfNulls<() -> Unit>(1) }
+    Screen(onRefresh = if (slug.isNotBlank()) ({ l.reload() }) else null, bottom = { Btn("Enregistrer le brouillon", { act[0]?.invoke() }, Modifier.weight(1f), kind = Kind.Primary) }) {
         Loaded(l) { n ->
             val f = remember(n) { mutableStateMapOf("title" to n.s("title"), "teaser" to n.s("teaser"), "description" to n.s("description"), "body" to n.s("body"), "links" to n.s("links")) }
             Gap(8)
@@ -394,13 +400,13 @@ fun NoteScreen(slug: String) {
             Small("Format : « ## Titre » pour une section · ligne vide entre paragraphes · « - » pour une liste · **gras** · [texte](/occasion) pour un lien · lignes « | Modèle | Capteur | » pour un tableau. Pas de HTML.")
             Field("Liens « Voir le matériel » (Libellé | /page, un par ligne)", f["links"]!!, { f["links"] = it.take(1000) }, lines = 4, mono = true)
             Gap(12)
-            Btn("Enregistrer le brouillon", {
-                if (f["title"].isNullOrBlank() || f["body"].isNullOrBlank()) { app.toast("Le titre et le texte sont obligatoires."); return@Btn }
+            act[0] = ActLambda@{
+                if (f["title"].isNullOrBlank() || f["body"].isNullOrBlank()) { app.toast("Le titre et le texte sont obligatoires."); return@ActLambda }
                 app.run(refresh = true) {
                     if (slug.isNotBlank()) { app.api.put("/notes/$slug", JSONObject(f.toMap())); app.toast("Brouillon enregistré") }
                     else { val r = app.api.post("/notes", JSONObject(f.toMap())) as JSONObject; app.toast("Brouillon enregistré"); app.replace("note", r.s("slug")) }
                 }
-            }, kind = Kind.Primary, full = true)
+            }
             val hist = n.a("history").objs()
             if (hist.isNotEmpty()) {
                 Sec("Versions publiées")
