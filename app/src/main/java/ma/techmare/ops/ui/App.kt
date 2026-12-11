@@ -77,6 +77,8 @@ data class Sheet(val title: String, val actions: List<Action>)
 
 /** Everything the screens share: the API, who is signed in, navigation with one back stack per tab, and feedback. */
 class AppState(val ctx: Context, val api: Api, val store: Store, val scope: CoroutineScope) {
+    var themeMode by mutableStateOf(ThemeMode.entries.firstOrNull { it.name == store.appearance } ?: ThemeMode.SYSTEM)
+        private set
     var me by mutableStateOf<JSONObject?>(null)
     var tab by mutableStateOf("today")
     val stacks = mapOf(
@@ -121,6 +123,11 @@ class AppState(val ctx: Context, val api: Api, val store: Store, val scope: Coro
         if (tab != "today") { tab = "today"; return true }
         return false
     }
+    fun changeTheme(mode: ThemeMode) {
+        store.appearance = mode.name
+        themeMode = mode
+    }
+
     fun refresh() { tick++ }
     fun toast(t: String, action: Pair<String, () -> Unit>? = null) { snack = Snack(t, action) }
 
@@ -319,7 +326,7 @@ fun TopBar() {
 @Composable
 fun Badge(n: Int, modifier: Modifier = Modifier) {
     Box(modifier.heightIn(min = 18.dp).widthIn(min = 18.dp).clip(CircleShape).background(C.rust).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-        Text(n.toString(), style = T.mono.copy(fontSize = 11.sp, lineHeight = 14.sp), color = C.white)
+        Text(n.toString(), style = T.mono.copy(fontSize = 11.sp, lineHeight = 14.sp), color = C.onRust)
     }
 }
 
@@ -360,7 +367,7 @@ fun SnackHost(modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(s.text, Modifier.weight(1f).padding(vertical = 10.dp), style = T.body.copy(fontSize = 14.sp), color = C.paper)
-        s.action?.let { (l, run) -> Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { app.snack = null; run() }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { Text(l, style = T.bold, color = C.orangeLight) } }
+        s.action?.let { (l, run) -> Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { app.snack = null; run() }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { Text(l, style = T.bold, color = C.inverseAccent) } }
     }
 }
 
@@ -409,7 +416,7 @@ fun ActionSheet() {
         Text(s.title, style = T.title.copy(fontSize = 20.sp))
         Spacer(Modifier.height(8.dp))
         s.actions.forEach { a ->
-            Box(Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 52.dp).background(C.white).border(1.dp, if (a.danger) C.red else C.carbon)
+            Box(Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 52.dp).background(C.surface).border(1.dp, if (a.danger) C.red else C.carbon)
                 .clickable(role = Role.Button) { app.sheet = null; a.run() }.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                 Text(a.label, style = T.body, color = if (a.danger) C.red else C.carbon)
             }

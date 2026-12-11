@@ -115,7 +115,7 @@ fun OrderRow(o: JSONObject) {
         state, enableDismissFromStartToEnd = false, enableDismissFromEndToStart = next != null,
         backgroundContent = {
             Box(Modifier.fillMaxSize().background(C.rust).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
-                Text("${next?.second ?: ""} →", style = T.bold, color = C.white)
+                Text("${next?.second ?: ""} →", style = T.bold, color = C.onRust)
             }
         },
         modifier = Modifier.semantics { if (next != null) customActions = listOf(CustomAccessibilityAction(next.second) { app.move(o, next.first); true }) },

@@ -9,9 +9,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import ma.techmare.ops.data.Api
 import ma.techmare.ops.data.Store
 import ma.techmare.ops.ui.AppState
@@ -31,7 +33,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val scope = rememberCoroutineScope()
             val state = remember { AppState(this, api, store, scope).also { app = it; openFrom(it, intent) } }
-            CompositionLocalProvider(LocalApp provides state) { OpsTheme { Root() } }
+            val dark = state.themeMode.useDarkColors()
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            CompositionLocalProvider(LocalApp provides state) { OpsTheme(dark) { Root() } }
         }
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)

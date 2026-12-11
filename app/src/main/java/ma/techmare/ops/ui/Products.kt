@@ -100,7 +100,7 @@ fun ProductsScreen() {
             rows.take(200).forEach { p ->
                 val id = p.i("id"); val on = id in picked
                 Row(
-                    Modifier.fillMaxWidth().background(if (on) C.white else C.paper)
+                    Modifier.fillMaxWidth().background(if (on) C.surface else C.paper)
                         .androidx_combined({ if (picked.isNotEmpty()) { if (on) picked.remove(id) else picked.add(id) } else app.go("product", id.toString()) }, { if (on) picked.remove(id) else picked.add(id) })
                         .padding(vertical = 10.dp, horizontal = 6.dp)
                         .semantics(mergeDescendants = true) { contentDescription = "${p.label()}, ${Fr.dh(p.l("price"))}, stock ${p.i("stock")}" + if (on) ", selected" else "" },
@@ -281,7 +281,7 @@ private fun ProductForm(p: JSONObject, isNew: Boolean) {
                 Column(Modifier.size(width = 112.dp, height = 168.dp)) {
                     Box(Modifier.size(112.dp).border(if (i == 0) 3.dp else 1.dp, if (i == 0) C.rust else C.carbon)) {
                         if (pic.id != null) Img(app.api.imageUrl(pic.id, "t"), Modifier.size(112.dp), "Photo ${i + 1}") else Img(pic.uri.toString(), Modifier.size(112.dp), "New photo ${i + 1}")
-                        if (i == 0) Text("COVER", Modifier.background(C.rust).padding(horizontal = 4.dp), style = T.mono.copy(fontSize = 10.sp), color = C.white)
+                        if (i == 0) Text("COVER", Modifier.background(C.rust).padding(horizontal = 4.dp), style = T.mono.copy(fontSize = 10.sp), color = C.onRust)
                         if (pic.id != null && pic.id in credited) Text("Commons", Modifier.align(Alignment.BottomStart).background(C.carbon).padding(horizontal = 4.dp), style = T.mono.copy(fontSize = 10.sp), color = C.paper)
                     }
                     Row {

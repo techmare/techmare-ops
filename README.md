@@ -6,6 +6,8 @@ Android app for running the TECHMARE store from a phone: orders, stock, used uni
 - Each phone appears in **Ma sécurité → Appareils connectés** and can be signed out from there.
 - New orders, failed deliveries, buy-in requests and reviews are checked every ~15 minutes and shown as notifications. Telegram alerts keep working as before.
 
+In **Menu → Appearance**, choose Follow device, Light, or Dark. The selection is saved on this phone.
+
 ## Install
 
 Download the latest APK from **Releases** and open it on the phone. On first launch, sign in with your backoffice email and password (and your 6-digit code if two-step sign-in is on).
@@ -24,4 +26,4 @@ With `npx wrangler dev --port 8790` running in `techmare-shop` and a token in a 
 gradle testDebugUnitTest --tests ma.techmare.ops.ScreensShot -Dops.shots="http://localhost:8790|/path/token|/tmp/shots"
 ```
 
-renders every screen listed in `/tmp/shots/plan.txt` to PNG.
+renders each screen listed in `/tmp/shots/plan.txt` to PNG. Add `-Dops.theme=dark` for dark-mode captures.

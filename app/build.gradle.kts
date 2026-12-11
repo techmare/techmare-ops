@@ -42,7 +42,15 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
-    testOptions { unitTests.isIncludeAndroidResources = true; unitTests.all { t -> if ((System.getProperty("ops.shots") ?: "").isEmpty()) t.exclude("**/ScreensShot*"); t.systemProperty("ops.shots", System.getProperty("ops.shots") ?: ""); t.systemProperty("ops.signedout", System.getProperty("ops.signedout") ?: ""); System.getProperties().stringPropertyNames().filter { it.startsWith("robolectric.") }.forEach { t.systemProperty(it, System.getProperty(it)) } } }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            if (System.getProperty("ops.shots").isNullOrEmpty()) test.exclude("**/ScreensShot*")
+            System.getProperties().stringPropertyNames()
+                .filter { it.startsWith("ops.") || it.startsWith("robolectric.") }
+                .forEach { test.systemProperty(it, System.getProperty(it)) }
+        }
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 

@@ -3,11 +3,13 @@ package ma.techmare.ops
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import ma.techmare.ops.data.Api
 import ma.techmare.ops.data.Store
@@ -15,6 +17,8 @@ import ma.techmare.ops.ui.AppState
 import ma.techmare.ops.ui.LocalApp
 import ma.techmare.ops.ui.OpsTheme
 import ma.techmare.ops.ui.Root
+import ma.techmare.ops.ui.ThemeMode
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,12 +45,18 @@ class ScreensShot {
         val out = File(outDir).apply { mkdirs() }
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val signedOut = System.getProperty("ops.signedout") == "1"
-        val store = Store(ctx).apply { baseUrl = server; token = if (signedOut) null else File(tokFile).readText().trim(); checksOn = false }
+        val mode = if (System.getProperty("ops.theme") == "dark") ThemeMode.DARK else ThemeMode.LIGHT
+        val store = Store(ctx).apply {
+            baseUrl = server
+            token = if (signedOut) null else File(tokFile).readText().trim()
+            checksOn = false
+            appearance = mode.name
+        }
         lateinit var app: AppState
         rule.setContent {
             val scope = rememberCoroutineScope()
             app = androidx.compose.runtime.remember { AppState(ctx, Api(store), store, scope) }
-            CompositionLocalProvider(LocalApp provides app) { OpsTheme { Root() } }
+            CompositionLocalProvider(LocalApp provides app) { OpsTheme(app.themeMode.useDarkColors()) { Root() } }
         }
         fun settle() {
             rule.waitForIdle()
@@ -73,5 +83,15 @@ class ScreensShot {
             }
             shot(name)
         }
+
+        rule.runOnIdle { app.open("menu") }
+        val selected = rule.onNodeWithContentDescription("Appearance : ${mode.label}")
+        selected.performScrollTo().assertIsDisplayed()
+        shot("23-appearance")
+        selected.performClick()
+        val other = if (mode == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK
+        rule.onNodeWithText(other.label).performClick()
+        rule.onNodeWithContentDescription("Appearance : ${other.label}").assertIsDisplayed()
+        rule.runOnIdle { assertEquals(other.name, Store(ctx).appearance) }
     }
 }

@@ -25,6 +25,9 @@ class Store(ctx: Context) {
     var token: String?
         get() = secret.getString("token", null)
         set(v) = secret.edit().apply { if (v == null) remove("token") else putString("token", v) }.apply()
+    var appearance: String
+        get() = plain.getString("appearance", "").orEmpty()
+        set(v) = plain.edit().putString("appearance", v).apply()
     var email: String
         get() = plain.getString("email", "") ?: ""
         set(v) = plain.edit().putString("email", v).apply()

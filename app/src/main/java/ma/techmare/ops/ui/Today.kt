@@ -256,6 +256,8 @@ fun MenuScreen() {
         }
         if (!any && recs.isEmpty()) Empty("Nothing matches. Try a reference (TM-…), a customer name or a city.")
         Sec("This phone")
+        val themeOptions = ThemeMode.entries.associate { it.name to it.label }
+        Select("Appearance", themeOptions, app.themeMode.name, { app.changeTheme(ThemeMode.valueOf(it)) })
         var on by remember { mutableStateOf(app.store.checksOn) }
         CheckRow("Check for new orders in the background", on, { on = it; app.store.checksOn = it; Checks.schedule(app.ctx, app.store) }, sub = "About every 15 minutes, even with the app closed. Telegram alerts keep working.")
         Gap(8)

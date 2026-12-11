@@ -103,7 +103,7 @@ fun IntakeScreen(arg: String) {
             }
             Field("Brand", f["brand"]!!, { f["brand"] = it }, placeholder = "Canon")
             Field("Model", f["name"]!!, { f["name"] = it; errs = errs - "name" }, placeholder = "EOS R6", error = errs["name"])
-            Select("Category", linkedMapOf("" to "— choisir —") + Fr.CAT, f["category"]!!, { f["category"] = it; errs = errs - "category" }, error = errs["category"])
+            Select("Category", linkedMapOf("" to "— choose —") + Fr.CAT, f["category"]!!, { f["category"] = it; errs = errs - "category" }, error = errs["category"])
             Field("Serial number", f["serial"]!!, { f["serial"] = it }, hint = "private · for warranty", mono = true)
             Select("Source", sources, f["source"]!!, { f["source"] = it })
             Select("Linked buy-in request", linkedMapOf("" to "—") + buyins.filter { it.s("status") != "bought" || it.i("id").toString() == f["buyin_id"] }.associate { it.i("id").toString() to "${it.s("ref")} · ${it.s("model")}" + if (it.l("asking_price") > 0) " · ${Fr.dh(it.l("asking_price"))}" else "" },
@@ -176,7 +176,7 @@ private fun UnitBody(u: JSONObject) {
     val life = listOf("Taken in", "Inspected", "Graded and priced", "Unit photos", "On the store", "Sold", "Under warranty")
     val done = listOf(true, ins.b("complete"), u.s("grade").isNotBlank() && u.l("price") > 0, !u.b("demo") && u.i("own_photos") >= 3, u.s("stage") in setOf("live", "reserved", "sold"), u.s("stage") == "sold", u.s("warranty_until").isNotBlank())
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        life.forEachIndexed { i, s -> Box(Modifier.background(if (done[i]) C.carbon else C.white).border(1.dp, C.carbon).padding(horizontal = 8.dp, vertical = 6.dp)) { Text((if (done[i]) "✓ " else "") + s, style = T.small.copy(fontSize = 12.sp), color = if (done[i]) C.paper else C.carbon) } }
+        life.forEachIndexed { i, s -> Box(Modifier.background(if (done[i]) C.carbon else C.surface).border(1.dp, C.carbon).padding(horizontal = 8.dp, vertical = 6.dp)) { Text((if (done[i]) "✓ " else "") + s, style = T.small.copy(fontSize = 12.sp), color = if (done[i]) C.paper else C.carbon) } }
     }
     if (probs.isNotEmpty() && u.i("stock") > 0 && u.s("stage") != "live") Banner("Can't be published yet: " + probs.joinToString(" · ") { Fr.problem(it) } + ".", Tone.wa)
     Gap(8)

@@ -99,11 +99,20 @@ fun Sec(title: String, meta: String? = null, modifier: Modifier = Modifier, righ
 }
 
 // ---------- chips and tags ----------
-enum class Tone(val fg: Color, val bg: Color = Color.Transparent) { ac(C.rust), ok(C.green), ba(C.red), wa(C.amber), ne(C.annot), ink(C.paper, C.carbon) }
+enum class Tone { ac, ok, ba, wa, ne, ink }
 @Composable
 fun ChipT(t: String, tone: Tone = Tone.ne, modifier: Modifier = Modifier) {
-    Box(modifier.background(tone.bg).border(1.dp, if (tone == Tone.ink) C.carbon else tone.fg).padding(horizontal = 7.dp, vertical = 2.dp)) {
-        Text(t, style = T.mono.copy(fontSize = 11.sp, lineHeight = 14.sp), color = tone.fg, maxLines = 1)
+    val fg = when (tone) {
+        Tone.ac -> C.rust
+        Tone.ok -> C.green
+        Tone.ba -> C.red
+        Tone.wa -> C.amber
+        Tone.ne -> C.annot
+        Tone.ink -> C.paper
+    }
+    val bg = if (tone == Tone.ink) C.carbon else Color.Transparent
+    Box(modifier.background(bg).border(1.dp, if (tone == Tone.ink) bg else fg).padding(horizontal = 7.dp, vertical = 2.dp)) {
+        Text(t, style = T.mono.copy(fontSize = 11.sp, lineHeight = 14.sp), color = fg, maxLines = 1)
     }
 }
 @Composable
@@ -123,11 +132,11 @@ fun Btn(
     small: Boolean = false, busy: Boolean = false, full: Boolean = false, desc: String? = null, trailing: (@Composable () -> Unit)? = null,
 ) {
     val (bg, fg, border) = when (kind) {
-        Kind.Primary -> Triple(C.rust, C.white, C.rust)
-        Kind.Secondary -> Triple(C.white, C.carbon, C.carbon)
+        Kind.Primary -> Triple(C.rust, C.onRust, C.rust)
+        Kind.Secondary -> Triple(C.surface, C.carbon, C.carbon)
         Kind.Dark -> Triple(C.carbon, C.paper, C.carbon)
-        Kind.Danger -> Triple(C.white, C.red, C.red)
-        Kind.Whats -> Triple(C.white, C.wa, C.wa)
+        Kind.Danger -> Triple(C.surface, C.red, C.red)
+        Kind.Whats -> Triple(C.surface, C.wa, C.wa)
     }
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
@@ -176,7 +185,7 @@ fun Field(
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = when { number -> KeyboardType.Number; phone -> KeyboardType.Phone; email -> KeyboardType.Email; password -> KeyboardType.Password; else -> KeyboardType.Text }),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .background(if (enabled) C.white else C.mist)
+                .background(if (enabled) C.surface else C.mist)
                 .border(if (error != null || focused) 2.dp else 1.dp, border)
                 .semantics { contentDescription = label; if (error != null) error(error) },
             decorationBox = { inner ->
@@ -199,15 +208,15 @@ fun Select(label: String, options: Map<String, String>, value: String, onChange:
         Spacer(Modifier.height(6.dp))
         Box {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).background(if (enabled) C.white else C.mist).border(if (error != null) 2.dp else 1.dp, if (error != null) C.red else C.annot)
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).background(if (enabled) C.surface else C.mist).border(if (error != null) 2.dp else 1.dp, if (error != null) C.red else C.annot)
                     .clickable(enabled = enabled, role = Role.DropdownList) { open = true }.padding(horizontal = 12.dp)
                     .semantics { contentDescription = "$label : ${options[value] ?: value}" },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(options[value] ?: value.ifBlank { "— choisir —" }, Modifier.weight(1f), style = T.body.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(options[value] ?: value.ifBlank { "— choose —" }, Modifier.weight(1f), style = T.body.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("▾", style = T.body)
             }
-            DropdownMenu(open, { open = false }, Modifier.background(C.white)) {
+            DropdownMenu(open, { open = false }, Modifier.background(C.surface)) {
                 options.forEach { (k, l) -> DropdownMenuItem(text = { Text(l, style = T.body) }, onClick = { open = false; onChange(k) }) }
             }
         }
@@ -221,7 +230,7 @@ fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modif
         modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked, null, colors = CheckboxDefaults.colors(checkedColor = C.rust, uncheckedColor = C.annot))
+        Checkbox(checked, null, colors = CheckboxDefaults.colors(checkedColor = C.rust, uncheckedColor = C.annot, checkmarkColor = C.onRust))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) { Body(label); if (sub != null) Small(sub) }
     }
@@ -229,9 +238,10 @@ fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modif
 
 @Composable
 fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val accent = C.rust
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 52.dp).background(C.white).border(1.dp, C.carbon)
-            .then(if (selected) Modifier.drawBehind { drawRect(C.rust, size = size.copy(width = 5.dp.toPx())) } else Modifier)
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 52.dp).background(C.surface).border(1.dp, C.carbon)
+            .then(if (selected) Modifier.drawBehind { drawRect(accent, size = size.copy(width = 5.dp.toPx())) } else Modifier)
             .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -263,7 +273,7 @@ fun Seg(items: List<Triple<String, String, String?>>, selected: String, onSelect
 // ---------- blocks ----------
 @Composable
 fun Banner(t: String, tone: Tone = Tone.ne, modifier: Modifier = Modifier, content: (@Composable ColumnScope.() -> Unit)? = null) {
-    val (fg, bg) = when (tone) { Tone.ba -> C.red to C.redBg; Tone.wa -> Color(0xFF6E4606) to C.amberBg; Tone.ok -> C.green to C.okBg; Tone.ac -> C.rust to C.white; else -> C.carbon to C.mist }
+    val (fg, bg) = when (tone) { Tone.ba -> C.red to C.redBg; Tone.wa -> C.warningText to C.amberBg; Tone.ok -> C.green to C.okBg; Tone.ac -> C.rust to C.surface; else -> C.carbon to C.mist }
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp).background(bg).border(1.dp, if (tone == Tone.ne) C.mist else fg).padding(12.dp)) {
         Text(t, style = T.body.copy(fontSize = 14.sp), color = fg)
         content?.invoke(this)
@@ -271,12 +281,13 @@ fun Banner(t: String, tone: Tone = Tone.ne, modifier: Modifier = Modifier, conte
 }
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxWidth().padding(vertical = 6.dp).background(C.white).border(1.dp, C.carbon).padding(14.dp), content = content)
+    Column(modifier.fillMaxWidth().padding(vertical = 6.dp).background(C.surface).border(1.dp, C.carbon).padding(14.dp), content = content)
 
 @Composable
 fun Empty(t: String, modifier: Modifier = Modifier) {
+    val border = C.grey
     Box(modifier.fillMaxWidth().padding(vertical = 14.dp).drawBehind {
-        drawRect(C.grey, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
+        drawRect(border, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
     }.padding(horizontal = 14.dp, vertical = 26.dp), contentAlignment = Alignment.Center) {
         Text(t, style = T.body.copy(fontSize = 14.sp), color = C.annot, textAlign = TextAlign.Center)
     }
@@ -295,10 +306,11 @@ fun Skeleton(rows: Int = 5) {
 /** A list row: one touch target, 1 px rule below. */
 @Composable
 fun ListRow(onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, selected: Boolean = false, minH: Dp = 64.dp, desc: String? = null, content: @Composable RowScope.() -> Unit) {
+    val accent = C.rust
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = minH)
-                .then(if (selected) Modifier.background(C.white).drawBehind { drawRect(C.rust, size = size.copy(width = 4.dp.toPx())) } else Modifier)
+                .then(if (selected) Modifier.background(C.surface).drawBehind { drawRect(accent, size = size.copy(width = 4.dp.toPx())) } else Modifier)
                 .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .then(if (desc != null) Modifier.semantics(mergeDescendants = true) { contentDescription = desc } else Modifier)
                 .padding(horizontal = 6.dp, vertical = 12.dp),
@@ -324,7 +336,7 @@ fun KV(k: String, v: String, modifier: Modifier = Modifier, vStyle: TextStyle = 
 /** KPI grid cell. */
 @Composable
 fun Kpi(label: String, value: String, sub: String? = null, modifier: Modifier = Modifier) {
-    Column(modifier.background(C.white).border(0.5.dp, C.carbon).padding(10.dp)) {
+    Column(modifier.background(C.surface).border(0.5.dp, C.carbon).padding(10.dp)) {
         MonoT(label); Text(value, style = T.num.copy(fontSize = 19.sp)); if (sub != null) Small(sub)
     }
 }
@@ -335,12 +347,12 @@ fun ResultSeg(value: String, onPick: (String) -> Unit, name: String) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         ma.techmare.ops.data.Fr.RESULTS.forEach { (k, l) ->
             val on = value == k
-            val bg = if (!on) C.white else when (k) { "ok" -> C.green; "defect" -> C.red; "nt" -> C.amber; else -> C.annot }
+            val bg = if (!on) C.surface else when (k) { "ok" -> C.green; "defect" -> C.red; "nt" -> C.amber; else -> C.annot }
             Box(
                 Modifier.weight(1f).heightIn(min = 44.dp).background(bg).border(1.dp, C.carbon)
                     .selectable(on, role = Role.RadioButton) { onPick(k) }.semantics { contentDescription = "$name : $l" },
                 contentAlignment = Alignment.Center,
-            ) { Text(l, style = T.body.copy(fontSize = 13.sp), color = if (on) C.white else C.carbon) }
+            ) { Text(l, style = T.body.copy(fontSize = 13.sp), color = if (on) C.onStatus else C.carbon) }
         }
     }
 }
@@ -356,7 +368,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
     BasicTextField(
         value, onChange, interactionSource = src, singleLine = true, textStyle = T.body.copy(fontSize = 16.sp), cursorBrush = SolidColor(C.carbon),
         keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp).background(C.white)
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp).background(C.surface)
             .border(if (focused) 2.dp else 1.dp, if (focused) C.carbon else C.annot).semantics { contentDescription = desc },
         decorationBox = { inner ->
             Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -380,8 +392,8 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
         Text(label, style = T.label)
         Spacer(Modifier.height(6.dp))
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).background(C.white).border(1.dp, C.annot)
-                .clickable(role = Role.Button) { open = true }.semantics { contentDescription = "$label : ${value.ifBlank { "aucune" }}" }.padding(start = 12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).background(C.surface).border(1.dp, C.annot)
+                .clickable(role = Role.Button) { open = true }.semantics { contentDescription = "$label : ${value.ifBlank { "none" }}" }.padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(if (value.isBlank()) "Choose a date" else ma.techmare.ops.data.Fr.dateLabel(value), Modifier.weight(1f), style = T.body.copy(fontSize = 16.sp), color = if (value.isBlank()) C.grey else C.carbon)
