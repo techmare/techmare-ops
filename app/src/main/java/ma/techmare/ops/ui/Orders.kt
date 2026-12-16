@@ -166,6 +166,8 @@ fun OrderScreen(id: Int) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(o.s("ref"), style = T.ref.copy(fontSize = 16.sp)); ChipT(Fr.status(st), statusTone(st)); MonoT(Fr.whenStr(o.s("created_at")))
             }
+            StepTrack(st)
+            Gap(4)
             Lead(o.s("customer_name"))
             Body("${o.s("city")} · ${o.s("address")}")
             Row(verticalAlignment = Alignment.Bottom) {

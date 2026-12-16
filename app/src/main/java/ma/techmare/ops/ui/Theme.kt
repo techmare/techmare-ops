@@ -32,6 +32,7 @@ object C {
     val amberBg = Color(0xFFF6EBD6)
     val rule = Color(0x29202326)
     val paneB = Color(0xFFF6F5F0)
+    val invMuted = Color(0xFFB4BABD)   // secondary text on carbon
 }
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
