@@ -111,7 +111,7 @@ fun IntakeScreen(arg: String) {
             DateField("Received on", f["acquired_at"]!!, { f["acquired_at"] = it })
             if (app.may("costs")) Field("Cost (DH)", f["cost"]!!, { f["cost"] = it.filter(Char::isDigit) }, hint = "private · never on the store", number = true)
             Field("Asking price (DH)", f["price"]!!, { f["price"] = it.filter(Char::isDigit); errs = errs - "price" }, hint = "can change after inspection", number = true, error = errs["price"])
-            if (f["category"] == "boitier") Field("Shutter count", f["shutter_count"]!!, { f["shutter_count"] = it.filter(Char::isDigit) }, number = true)
+            if (f["category"] == "boitier") { Field("Shutter count", f["shutter_count"]!!, { f["shutter_count"] = it.filter(Char::isDigit) }, number = true); WearMeter(f["shutter_count"]!!) }
             Field("Came with", f["accessories"]!!, { f["accessories"] = it }, placeholder = "Battery, charger, strap, body cap")
             Field("First look (internal)", f["note"]!!, { f["note"] = it }, lines = 3, placeholder = "Grip rubber slightly worn. Screen clean.")
             Gap(12)
@@ -219,7 +219,7 @@ private fun UnitBody(u: JSONObject) {
         val c = g["cost"]!!.toLongOrNull(); val pr = g["price"]!!.toLongOrNull()
         KV("Margin · private", if (c != null && pr != null && pr > 0) "${Fr.dh(pr - c)} · ${(pr - c) * 100 / pr} %" else "—")
     }
-    if (u.s("category") == "boitier") Field("Shutter count", g["shutter_count"]!!, { g["shutter_count"] = it.filter(Char::isDigit) }, number = true)
+    if (u.s("category") == "boitier") { Field("Shutter count", g["shutter_count"]!!, { g["shutter_count"] = it.filter(Char::isDigit) }, number = true); WearMeter(g["shutter_count"]!!) }
     Field("Notes on this unit (in French, shown to customers)", g["notes"]!!, { g["notes"] = it }, lines = 2)
     Btn("Save grade and price", { patch(JSONObject().apply { g.forEach { (k, v) -> if (k != "cost" || app.may("costs")) put(k, v) } }) }, full = true)
 

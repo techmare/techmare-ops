@@ -70,7 +70,9 @@ fun TodayScreen() {
         val t = if (ops) app.api.obj("/today?days=$days") else JSONObject()
         val rv = if (app.may("reviews") && !ops) app.api.arr("/reviews?status=pending").length() else t.i("reviews")
         val drafts = if (app.may("content")) app.api.obj("/notes").a("notes").objs().count { it.b("draft") } else 0
-        Triple(t, rv, drafts)
+        // The new orders themselves (oldest first), for the cards with their two decisions.
+        val fresh = if (app.may("orders")) app.api.arr("/orders").objs().filter { it.s("status") == "nouvelle" }.sortedBy { it.i("id") }.take(5) else emptyList()
+        Triple(t, rv, drafts) to fresh
     }
     BadgeLoop()
     Screen(refreshing = l.loading && l.data != null, onRefresh = { l.reload() }) {
@@ -82,14 +84,28 @@ fun TodayScreen() {
             Box(Modifier.size(48.dp).clickable(role = Role.Button) { l.reload() }.semantics { contentDescription = "Refresh" }, contentAlignment = Alignment.Center) { Icn(Ic.refresh, null) }
         }
         Small("What needs you first, then how the store is doing. Pull down to refresh.")
-        Loaded(l) { (t, reviews, drafts) ->
+        Loaded(l) { (trio, fresh) ->
+            val (t, reviews, drafts) = trio
             val bs = t.o("byStatus")
             fun n(k: String) = bs.i(k)
+            if (app.may("orders")) {
+                Gap(12)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigTile("To confirm", n("nouvelle").toString(), Modifier.weight(1f), dark = true) { app.mem["oFilter"] = "nouvelle"; app.open("orders") }
+                    BigTile("To ship", n("confirmée").toString(), Modifier.weight(1f)) { app.mem["oFilter"] = "confirmée"; app.open("orders") }
+                    BigTile("Cash · $days d", Fr.dh(t.o("sales").l("cash")), Modifier.weight(1f), small = true)
+                }
+                if (fresh.isNotEmpty()) {
+                    Sec("01 — Needs you", "${n("nouvelle")} open")
+                    fresh.forEach { o -> androidx.compose.runtime.key(o.i("id")) { NewOrderCard(o) } }
+                    if (n("nouvelle") > fresh.size) LinkBtn("All ${n("nouvelle")} new orders →", { app.mem["oFilter"] = "nouvelle"; app.open("orders") })
+                }
+            }
             data class Need(val tone: Tone, val chip: String, val title: String, val sub: String, val act: String, val run: () -> Unit)
             fun pl(n: Int, one: String, many: String) = "$n " + if (n == 1) one else many
             val needs = buildList {
                 if (app.may("orders")) {
-                    if (n("nouvelle") > 0) {
+                    if (n("nouvelle") > 0 && fresh.isEmpty()) {
                         val w = t.a("waiting").objs()
                         add(Need(Tone.ac, "Now", pl(n("nouvelle"), "order", "orders") + " to confirm by phone",
                             if (w.isNotEmpty()) "Oldest waiting: ${Fr.ago(w.first().s("created_at"))} · ${w.joinToString(", ") { it.s("ref") }}" else "", "Open") { app.mem["oFilter"] = "nouvelle"; app.open("orders") })
@@ -106,8 +122,8 @@ fun TodayScreen() {
                 if (app.may("reviews") && reviews > 0) add(Need(Tone.ne, "Later", pl(reviews, "review", "reviews") + " to moderate", "", "Moderate") { app.open("menu", "reviews") })
                 if (app.may("content") && drafts > 0) add(Need(Tone.ne, "Later", pl(drafts, "note has", "notes have") + " an unpublished draft", "", "Open") { app.open("menu", "notes") })
             }
-            Sec("01 — To do", pl(needs.size, "item", "items"))
-            if (needs.isEmpty()) Empty("Nothing waiting. New orders show up here and on Telegram.")
+            Sec("02 — To do", pl(needs.size, "item", "items"))
+            if (needs.isEmpty() && fresh.isEmpty()) Empty("Nothing waiting. New orders show up here and on Telegram.") else if (needs.isEmpty()) Small("Nothing else waiting.")
             needs.forEachIndexed { i, nd ->
                 ListRow(nd.run, desc = "${nd.chip} : ${nd.title}. ${nd.sub}") {
                     MonoT((i + 1).toString().padStart(2, '0'), modifier = Modifier.padding(top = 2.dp))
@@ -116,7 +132,7 @@ fun TodayScreen() {
                 }
             }
             if (app.may("orders")) {
-                Sec("02 — Orders in progress", "live")
+                Sec("03 — Orders in progress", "live")
                 listOf(listOf("nouvelle" to "New", "confirmée" to "Confirmed", "expédiée" to "Out for delivery"), listOf("échec" to "Failed", "livrée" to "Delivered · 7 days")).forEach { line ->
                 Row(Modifier.fillMaxWidth()) {
                     line.forEach { (k, lab) ->
@@ -128,7 +144,7 @@ fun TodayScreen() {
                     }
                 }
                 }
-                Sec("03 — Sales")
+                Sec("04 — Sales")
                 Seg(listOf(Triple("7", "7 days", null), Triple("30", "30 days", null), Triple("90", "90 days", null)), days.toString(), { days = it.toInt() })
                 val s = t.o("sales")
                 val avg = if (s.i("delivered") > 0) s.l("cash") / s.i("delivered") else null
@@ -141,7 +157,7 @@ fun TodayScreen() {
                 Gap(6); MonoT("Cash on delivery counts once the store has the money (delivered + « cash received »).")
             }
             if (app.may("products") && t.a("lowStock").length() > 0) {
-                Sec("04 — Stock to watch", "new, 2 or fewer")
+                Sec("05 — Stock to watch", "new, 2 or fewer")
                 t.a("lowStock").objs().forEach { p ->
                     ListRow({ app.open("stock", "product", p.i("id").toString()) }, minH = 52.dp) {
                         Body(listOf(p.s("brand"), p.s("name")).joinToString(" ").trim(), Modifier.weight(1f))
@@ -150,7 +166,7 @@ fun TodayScreen() {
                 }
             }
             if (t.a("recent").length() > 0) {
-                Sec("05 — Recent activity", right = { if (app.may("audit")) LinkBtn("Log →", { app.open("menu", "audit") }) })
+                Sec("06 — Recent activity", right = { if (app.may("audit")) LinkBtn("Log →", { app.open("menu", "audit") }) })
                 t.a("recent").objs().forEach { r ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         MonoT("${Fr.whenStr(r.s("created_at"))} · ${r.s("user_email").substringBefore("@").ifBlank { "boutique" }}")
